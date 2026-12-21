@@ -29,6 +29,14 @@ schema.register({
     { name: 'info', type: 'json' }
   ]
 })
+// The room's display name: a single record (id 0). Any member may rename it.
+schema.register({
+  name: 'room-info',
+  fields: [
+    { name: 'id', type: 'uint', required: true },
+    { name: 'name', type: 'string', required: true }
+  ]
+})
 Hyperschema.toDisk(hyperSchema)
 
 const hyperdb = HyperdbBuilder.from(SCHEMA_DIR, DB_DIR)
@@ -43,6 +51,11 @@ db.collections.register({
   schema: '@knothole/message',
   key: ['id']
 })
+db.collections.register({
+  name: 'room-info',
+  schema: '@knothole/room-info',
+  key: ['id']
+})
 HyperdbBuilder.toDisk(hyperdb)
 
 const hyperdispatch = Hyperdispatch.from(SCHEMA_DIR, DISPATCH_DIR, { offset: 0 })
@@ -50,4 +63,5 @@ const dispatch = hyperdispatch.namespace('knothole')
 dispatch.register({ name: 'add-writer', requestType: '@knothole/writer' })
 dispatch.register({ name: 'add-invite', requestType: '@knothole/invite' })
 dispatch.register({ name: 'add-message', requestType: '@knothole/message' })
+dispatch.register({ name: 'set-room-info', requestType: '@knothole/room-info' })
 Hyperdispatch.toDisk(hyperdispatch)

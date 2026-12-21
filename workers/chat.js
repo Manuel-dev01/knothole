@@ -1,3 +1,4 @@
+// @ts-check
 // Chat worker entry, ported from the pear-docs pear-chat example (workers/index.js).
 // argv: [app-storage dir, ...flags]. The flags are declared here and in electron/main.js.
 // Rooms are created and joined from the UI; --invite and --create are test shortcuts.

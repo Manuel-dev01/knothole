@@ -27,6 +27,9 @@ function getWindowsKitVersion() {
 
 let packagerConfig = {
   icon: 'build/icon',
+  // UI sources and build config stay out of the app; renderer/dist is what ships.
+  // (Added to packager's default ignores; devDependencies are pruned separately.)
+  ignore: [/^\/ui(\/|$)/, /^\/shared(\/|$)/, /^\/vite\.config\.mjs$/, /^\/tsconfig(\.\w+)?\.json$/],
   protocols: [{ name: appName, schemes: [pkg.name] }],
   derefSymlinks: true,
   extendInfo: {
@@ -166,6 +169,13 @@ module.exports = {
   ],
 
   hooks: {
+    // Build the React UI into renderer/dist before start, package and make.
+    // With PEAR_DEV_SERVER_URL set, Electron loads the Vite dev server instead.
+    generateAssets: async () => {
+      if (process.env.PEAR_DEV_SERVER_URL) return
+      const { build } = await import('vite')
+      await build({ configFile: path.join(__dirname, 'vite.config.mjs'), logLevel: 'warn' })
+    },
     readPackageJson: async (forgeConfig, packageJson) => {
       if (process.env.UPGRADE_KEY) {
         packageJson.upgrade = process.env.UPGRADE_KEY

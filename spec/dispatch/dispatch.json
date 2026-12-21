@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "offset": 0,
   "schema": [
     {
@@ -19,6 +19,12 @@
       "name": "@knothole/add-message",
       "requestType": "@knothole/message",
       "version": 1
+    },
+    {
+      "id": 3,
+      "name": "@knothole/set-room-info",
+      "requestType": "@knothole/room-info",
+      "version": 2
     }
   ]
 }

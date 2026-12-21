@@ -1,6 +1,6 @@
-# Architecture notes (`electron/`, `renderer/`, `workers/`)
+# Architecture notes (`electron/`, `ui/`, `shared/`, `workers/`)
 
-> Read before editing `electron/`, `renderer/`, or `workers/`, or when debugging
+> Read before editing `electron/`, `ui/`, `shared/`, or `workers/`, or when debugging
 > worker spawn, IPC, or startup crashes. Only non-obvious, code-verified facts —
 > the code is the reference for everything else. Index: [AGENTS.md](../AGENTS.md).
 
@@ -19,7 +19,18 @@ The code is small — read it for the wiring; below are only the non-obvious fac
 - Knothole's chat worker does **not** take the six-arg contract below: `getWorker()`
   passes it `[<storage dir>/app-storage, ...chat flags]` (`--name`, `--invite`, `--create`,
   `--reset`, declared both in `electron/main.js` and `workers/chat.js`), and it
-  speaks JSON frames rather than the updater's plain strings.
+  speaks JSON frames rather than the updater's plain strings. The frames are typed in
+  `shared/protocol.ts` (the only definition); the UI imports it, the worker references it
+  through JSDoc under `// @ts-check`. `shared/` is type-only at runtime for the worker and
+  is excluded from the packaged app (`packagerConfig.ignore` in `forge.config.js`).
+- The renderer is React + TypeScript in `ui/`, built by Vite into `renderer/dist/`
+  (git-ignored) with `base: './'` for `file://`. `electron/main.js` loads
+  `renderer/dist/index.html`; forge's `generateAssets` hook runs the build before
+  start/package/make unless `PEAR_DEV_SERVER_URL` is set. The CSP in `ui/index.html`
+  (no inline script, no remote loads) is relaxed only for `vite serve` (`vite.config.mjs`),
+  so fonts are bundled from `@fontsource*` and Vite must not inline them as `data:` URIs.
+- Worker stdout/stderr reach the renderer and are logged to its console by `ui/src/worker.ts`;
+  packaged tests read the `Invite: …` line there via `ELECTRON_ENABLE_LOGGING`.
 - Six-arg spawn order (`getWorker()` → worker argv): `updates`, `version`,
   `upgrade`, bundle name (`productName`+ext), storage dir, installed app path.
   Cross-package contract with `hello-pear-worker` — wrong-but-parseable orders fail

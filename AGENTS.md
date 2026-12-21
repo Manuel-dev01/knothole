@@ -18,7 +18,10 @@ npm only — pnpm breaks `forge.config.js` (undeclared hoisted `pear-link`).
 npm start                            # dev, updates OFF
 npm start -- --updates               # dev + update download (apply can't work in dev)
 npm start -- --storage <dir>         # second instance / custom storage
-npm run lint                         # prettier --check . && lunte  (= CI)
+npm run dev:ui                       # Vite dev server for ui/ (then PEAR_DEV_SERVER_URL=http://localhost:5173 npm start)
+npm run build:ui                     # ui/ → renderer/dist (start/package/make also run it via forge's generateAssets hook)
+npm run lint                         # prettier --check . && lunte && typecheck  (= CI)
+npm run typecheck                    # tsc: UI (tsconfig.json) + // @ts-check chat worker (tsconfig.worker.json)
 npm run format                       # prettier --write . && lunte --fix
 npm run package                      # → out/Knothole-<platform>-<arch>/
 npm run make                         # → installers in out/make/
@@ -79,7 +82,7 @@ Each `agent_docs/` file holds only code-verified facts you cannot deduce from th
 repo's sources (cross-package contracts, failure semantics, dependency behavior);
 each opens with its own scope statement. Routing:
 
-- Editing `electron/`, `renderer/`, `workers/`, or debugging worker spawn/IPC/startup
+- Editing `electron/`, `ui/`, `shared/`, `workers/`, or debugging worker spawn/IPC/startup
   → [`agent_docs/architecture.md`](agent_docs/architecture.md)
 - Touching the update flow or update UI, adding P2P data, or debugging missing
   updates → [`agent_docs/updates.md`](agent_docs/updates.md)

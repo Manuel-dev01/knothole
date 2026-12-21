@@ -155,8 +155,11 @@ function getWorker(specifier) {
 
 async function createWindow() {
   const win = new BrowserWindow({
-    width: 800,
-    height: 600,
+    width: 1000,
+    height: 640,
+    minWidth: 500,
+    minHeight: 480,
+    backgroundColor: '#17130F', // the dark theme's --bg, so no white flash before paint
     webPreferences: {
       preload: path.join(__dirname, '..', 'electron', 'preload.js'),
       sandbox: true,
@@ -173,7 +176,8 @@ async function createWindow() {
     return
   }
 
-  await win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'))
+  // The React UI (ui/), built by Vite into renderer/dist (forge's generateAssets hook).
+  await win.loadFile(path.join(__dirname, '..', 'renderer', 'dist', 'index.html'))
 }
 
 ipcMain.handle('pear:applyUpdate', () => {

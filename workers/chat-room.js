@@ -1,3 +1,4 @@
+// @ts-check
 const Autobase = require('autobase')
 const b4a = require('b4a')
 const BlindPairing = require('blind-pairing')
@@ -18,13 +19,14 @@ class ChatRoom extends ReadyResource {
 
     this.pairing = new BlindPairing(swarm)
 
-    /** @type {{ add: function(string, function(any, { view: HyperDB, base: Autobase })) }} */
+    /** @type {{ add(name: string, handler: (data: any, context: { view: any, base: any }) => Promise<void>): void, dispatch(value: any, context: { view: any, base: any }): Promise<void> }} */
     this.router = new ChatDispatch.Router()
     this._setupRouter()
 
     this.localBase = Autobase.getLocalCore(this.store)
     this.base = null
     this.pairMember = null
+    this._abortPairing = null // set while waiting for an invite to be accepted
   }
 
   // True once this store has created or joined a room. Autobase records the room
@@ -51,15 +53,29 @@ class ChatRoom extends ReadyResource {
     let key
     let encryptionKey
     if (isEmpty && this.invite) {
-      const res = await new Promise((resolve) => {
-        this.pairing.addCandidate({
-          invite: z32.decode(this.invite),
-          userData: localKey,
-          onadd: resolve
+      /** @type {any} */
+      let candidate = null
+      try {
+        /** @type {{ key: Uint8Array, encryptionKey: Uint8Array }} */
+        const res = await new Promise((resolve, reject) => {
+          this._abortPairing = reject
+          candidate = this.pairing.addCandidate({
+            invite: z32.decode(this.invite),
+            userData: localKey,
+            onadd: resolve
+          })
         })
-      })
-      key = res.key
-      encryptionKey = res.encryptionKey
+        key = res.key
+        encryptionKey = res.encryptionKey
+      } catch (err) {
+        // Cancelled. ready-resource skips _close() when _open() throws, so clean up here.
+        await candidate?.close().catch(() => {})
+        await this.localBase.close()
+        await this.pairing.close()
+        throw err
+      } finally {
+        this._abortPairing = null
+      }
     }
 
     // if base is not initialized, key and encryptionKey must be provided
@@ -73,6 +89,7 @@ class ChatRoom extends ReadyResource {
       apply: this._applyBase.bind(this)
     })
 
+    /** @type {Promise<void>} */
     const writablePromise = new Promise((resolve) => {
       this.base.on('update', () => {
         if (this.base.writable) resolve()
@@ -87,8 +104,7 @@ class ChatRoom extends ReadyResource {
 
     this.pairMember = this.pairing.addMember({
       discoveryKey: this.base.discoveryKey,
-      /** @type {function(import('blind-pairing-core').MemberRequest)} */
-      onadd: async (request) => {
+      onadd: async (/** @type {any} */ request) => {
         const inv = await this.view.findOne('@knothole/invites', { id: request.inviteId })
         if (!inv) return
         request.open(inv.publicKey)
@@ -99,6 +115,14 @@ class ChatRoom extends ReadyResource {
         })
       }
     })
+  }
+
+  // Stop waiting for an invite to be accepted; ready() then rejects with this error.
+  cancelPairing() {
+    if (!this._abortPairing) return false
+    const err = Object.assign(new Error('Joining was cancelled'), { code: 'PAIRING_CANCELLED' })
+    this._abortPairing(err)
+    return true
   }
 
   async _close() {
@@ -133,6 +157,9 @@ class ChatRoom extends ReadyResource {
     this.router.add('@knothole/add-message', async (data, context) => {
       await context.view.insert('@knothole/messages', data)
     })
+    this.router.add('@knothole/set-room-info', async (data, context) => {
+      await context.view.insert('@knothole/room-info', data)
+    })
   }
 
   /** @type {HyperDB} */
@@ -150,6 +177,26 @@ class ChatRoom extends ReadyResource {
       ChatDispatch.encode('@knothole/add-invite', { id, invite, publicKey, expires })
     )
     return z32.encode(invite)
+  }
+
+  // Hex key of this device's writer core; the UI uses it to tell its own messages apart.
+  get writerKey() {
+    return b4a.toString(this.base.local.key, 'hex')
+  }
+
+  // Pull what connected peers have into the view (e.g. the room name, right after joining).
+  async update() {
+    await this.base.update()
+  }
+
+  async getRoomName() {
+    // get() is an exact-key lookup; find()/findOne() take a range and ignore { id }.
+    const info = await this.view.get('@knothole/room-info', { id: 0 })
+    return info ? info.name : null
+  }
+
+  async setRoomName(name) {
+    await this.base.append(ChatDispatch.encode('@knothole/set-room-info', { id: 0, name }))
   }
 
   async addWriter(key) {

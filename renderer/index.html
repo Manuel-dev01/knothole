@@ -92,6 +92,42 @@
       #update-btn {
         display: none;
       }
+      [hidden] {
+        display: none !important;
+      }
+      #room {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .panel {
+        margin: auto;
+        width: min(420px, 90vw);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .panel h2 {
+        font-size: 20px;
+        margin: 0;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+      }
+      .row input {
+        flex: 1;
+        min-width: 0;
+      }
+      .divider {
+        text-align: center;
+      }
+      #lobby-error {
+        color: #f87171;
+        min-height: 1.2em;
+        margin: 0;
+      }
     </style>
   </head>
   <body>
@@ -101,18 +137,43 @@
       <button id="update-btn">Apply update</button>
       <span class="spacer"></span>
       <span id="peers" class="muted">0 peers</span>
-      <code id="invite" class="muted"></code>
-      <button id="copy-invite" type="button" disabled>Copy invite</button>
+      <span id="room-tools" hidden>
+        <code id="invite" class="muted"></code>
+        <button id="copy-invite" type="button" disabled>Copy invite</button>
+      </span>
     </header>
-    <main id="messages">
-      <div id="empty" class="muted">No messages yet. Copy the invite to bring a peer in.</div>
-    </main>
-    <footer>
-      <form id="composer">
-        <input id="input" type="text" autocomplete="off" placeholder="Type a message…" />
-        <button id="send" type="submit" disabled>Send</button>
-      </form>
-    </footer>
+
+    <section id="starting" class="panel muted">Starting…</section>
+
+    <section id="lobby" class="panel" hidden>
+      <h2>Start chatting</h2>
+      <label class="muted" for="name">Your name</label>
+      <input id="name" type="text" autocomplete="off" maxlength="40" placeholder="e.g. Ada" />
+      <button id="create-room" type="button">Create a room</button>
+      <div class="divider muted">or join one</div>
+      <div class="row">
+        <input id="join-invite" type="text" autocomplete="off" placeholder="Paste an invite" />
+        <button id="join-room" type="button">Join</button>
+      </div>
+      <p id="lobby-error" role="alert"></p>
+    </section>
+
+    <section id="busy" class="panel" hidden>
+      <h2 id="busy-title"></h2>
+      <p id="busy-text" class="muted"></p>
+    </section>
+
+    <section id="room" hidden>
+      <main id="messages">
+        <div id="empty" class="muted">No messages yet. Copy the invite to bring a peer in.</div>
+      </main>
+      <footer>
+        <form id="composer">
+          <input id="input" type="text" autocomplete="off" placeholder="Type a message…" />
+          <button id="send" type="submit" disabled>Send</button>
+        </form>
+      </footer>
+    </section>
     <script type="module" src="app.js"></script>
   </body>
 </html>

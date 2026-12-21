@@ -17,7 +17,7 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   specifiers in `allowedWorkers` in `electron/main.js` (Knothole: `/workers/main.js`,
   the updater, and `/workers/chat.js`, the chat room); a new worker must be added there.
 - Knothole's chat worker does **not** take the six-arg contract below: `getWorker()`
-  passes it `[<storage dir>/app-storage, ...chat flags]` (`--name`, `--invite`,
+  passes it `[<storage dir>/app-storage, ...chat flags]` (`--name`, `--invite`, `--create`,
   `--reset`, declared both in `electron/main.js` and `workers/chat.js`), and it
   speaks JSON frames rather than the updater's plain strings.
 - Six-arg spawn order (`getWorker()` → worker argv): `updates`, `version`,

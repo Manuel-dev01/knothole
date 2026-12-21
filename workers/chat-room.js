@@ -27,6 +27,22 @@ class ChatRoom extends ReadyResource {
     this.pairMember = null
   }
 
+  // True once this store has created or joined a room. Autobase records the room
+  // in the local core's user data at boot ('autobase/local' for the creator,
+  // 'referrer' for a joiner; autobase lib/boot.js), even before the first message.
+  // An empty local core is not enough: a joiner who never wrote has one too.
+  static async hasRoom(store) {
+    const local = Autobase.getLocalCore(store)
+    await local.ready()
+    try {
+      const referrer = await local.getUserData('referrer')
+      const own = await local.getUserData('autobase/local')
+      return !!(referrer || own)
+    } finally {
+      await local.close()
+    }
+  }
+
   async _open() {
     await this.localBase.ready()
     const localKey = this.localBase.key

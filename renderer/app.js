@@ -101,7 +101,74 @@ copyEl.addEventListener('click', async () => {
   setTimeout(() => (copyEl.textContent = 'Copy invite'), 1500)
 })
 
-bridge.startWorker(workers.chat)
+// --- lobby: create or join a room ---------------------------------------------
+const views = ['starting', 'lobby', 'busy', 'room'].map((id) => document.getElementById(id))
+const nameEl = document.getElementById('name')
+const joinInviteEl = document.getElementById('join-invite')
+const createBtn = document.getElementById('create-room')
+const joinBtn = document.getElementById('join-room')
+const lobbyErrorEl = document.getElementById('lobby-error')
+const busyTitleEl = document.getElementById('busy-title')
+const busyTextEl = document.getElementById('busy-text')
+const roomToolsEl = document.getElementById('room-tools')
+
+function show(id) {
+  for (const view of views) view.hidden = view.id !== id
+}
+
+function lobbyCommand(type) {
+  const name = nameEl.value.trim()
+  if (!name) {
+    lobbyErrorEl.textContent = 'Enter your name first.'
+    nameEl.focus()
+    return
+  }
+  const message = { type, name }
+  if (type === 'join-room') {
+    message.invite = joinInviteEl.value.trim()
+    if (!message.invite) {
+      lobbyErrorEl.textContent = 'Paste the invite you were sent.'
+      joinInviteEl.focus()
+      return
+    }
+  }
+  lobbyErrorEl.textContent = ''
+  createBtn.disabled = joinBtn.disabled = true
+  bridge.writeWorkerIPC(workers.chat, JSON.stringify(message))
+}
+
+createBtn.addEventListener('click', () => lobbyCommand('create-room'))
+joinBtn.addEventListener('click', () => lobbyCommand('join-room'))
+joinInviteEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') lobbyCommand('join-room')
+})
+
+function renderState(message) {
+  if (message.state === 'lobby') {
+    show('lobby')
+    createBtn.disabled = joinBtn.disabled = false
+    if (message.name && !nameEl.value) nameEl.value = message.name
+    lobbyErrorEl.textContent = message.error || ''
+    roomToolsEl.hidden = true
+  } else if (message.state === 'creating') {
+    show('busy')
+    busyTitleEl.textContent = 'Creating your room…'
+    busyTextEl.textContent = ''
+  } else if (message.state === 'joining') {
+    show('busy')
+    busyTitleEl.textContent = 'Joining the room…'
+    busyTextEl.textContent =
+      'Waiting for someone already in the room to come online and let you in. Keep this window open.'
+  } else if (message.state === 'room') {
+    show('room')
+    invite = message.invite
+    inviteEl.textContent = invite
+    copyEl.disabled = !invite
+    roomToolsEl.hidden = false
+    inputEl.focus()
+  }
+}
+
 bridge.onWorkerIPC(workers.chat, (data) => {
   let message
   try {
@@ -109,13 +176,14 @@ bridge.onWorkerIPC(workers.chat, (data) => {
   } catch {
     return
   }
-  if (message.type === 'messages') renderMessages(message.messages)
+  if (message.type === 'state') renderState(message)
+  else if (message.type === 'messages') renderMessages(message.messages)
   else if (message.type === 'peers') renderPeers(message.count)
-  else if (message.type === 'invite') {
-    invite = message.invite
-    inviteEl.textContent = invite
-    copyEl.disabled = false
-  }
+})
+bridge.startWorker(workers.chat).then(() => {
+  // Catch up if the worker already sent its state before this window listened
+  // (for example after a reload).
+  bridge.writeWorkerIPC(workers.chat, JSON.stringify({ type: 'get-state' }))
 })
 bridge.onWorkerStdout(workers.chat, (data) => {
   console.log('worker stdout', '[', workers.chat, ']:', decoder.decode(data))

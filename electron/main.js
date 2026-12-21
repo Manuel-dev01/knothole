@@ -27,7 +27,8 @@ const cmd = command(
   flag('--no-updates', 'start without OTA updates'),
   flag('--no-sandbox', 'start without Chromium sandbox').hide(),
   flag('--name <name>', 'your display name in the chat'),
-  flag('--invite <invite>', 'join the room for this invite (first run only)'),
+  flag('--invite <invite>', 'join the room for this invite (first run only; for tests)'),
+  flag('--create', 'create a room at startup (first run only; for tests)'),
   flag('--reset', 'delete the chat storage before starting')
 )
 
@@ -41,6 +42,7 @@ function chatWorkerArgs() {
   const args = []
   if (cmd.flags.name) args.push('--name', cmd.flags.name)
   if (cmd.flags.invite) args.push('--invite', cmd.flags.invite)
+  if (cmd.flags.create) args.push('--create')
   if (cmd.flags.reset) args.push('--reset')
   return args
 }

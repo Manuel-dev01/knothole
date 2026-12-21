@@ -13,8 +13,13 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   links unreachable (a URL in argv kills the process before the single-instance
   lock; only macOS `'open-url'` works).
 - The worker specifier `'/workers/main.js'` is the worker's **identity** — embedded
-  in every IPC channel name; must start with `/`; `pear:startWorker` resolves any
-  renderer-supplied specifier with **no allowlist**.
+  in every IPC channel name; must start with `/`. `pear:startWorker` only spawns the
+  specifiers in `allowedWorkers` in `electron/main.js` (Knothole: `/workers/main.js`,
+  the updater, and `/workers/chat.js`, the chat room); a new worker must be added there.
+- Knothole's chat worker does **not** take the six-arg contract below: `getWorker()`
+  passes it `[<storage dir>/app-storage, ...chat flags]` (`--name`, `--invite`,
+  `--reset`, declared both in `electron/main.js` and `workers/chat.js`), and it
+  speaks JSON frames rather than the updater's plain strings.
 - Six-arg spawn order (`getWorker()` → worker argv): `updates`, `version`,
   `upgrade`, bundle name (`productName`+ext), storage dir, installed app path.
   Cross-package contract with `hello-pear-worker` — wrong-but-parseable orders fail

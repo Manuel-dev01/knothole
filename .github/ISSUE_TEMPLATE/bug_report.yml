@@ -1,0 +1,49 @@
+name: Bug report
+description: Something in Knothole doesn't work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. For security problems, use the Security tab instead (see SECURITY.md).
+        Please don't paste a room invite here: anyone with it can join the room.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown in Settings, or the ZIP / release name.
+      placeholder: 1.0.5
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is it installed?
+      options: [ZIP from GitHub Releases, MSIX, Built from source]
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11 24H2
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Make a room on computer A
+        2. Join from computer B on a phone hotspot
+        3. ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Event log
+      description: Optional. See docs/DEVELOPMENT.md → Logs and debugging. The log holds no message text.
+      render: text

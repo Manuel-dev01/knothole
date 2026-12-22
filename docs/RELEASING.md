@@ -15,6 +15,7 @@ How a Knothole version is built, signed and published. There are two channels:
 - [3. GitHub release (ZIP)](#3-github-release-zip)
 - [4. Signed MSIX](#4-signed-msix)
 - [5. Publish over Pear](#5-publish-over-pear)
+- [6. Landing page](#6-landing-page)
 - [Continuous integration](#continuous-integration)
 
 ## Release checklist
@@ -24,6 +25,7 @@ How a Knothole version is built, signed and published. There are two channels:
 - [ ] `npm run package` builds and the packaged app boots, creates a room and quits cleanly
 - [ ] [CHANGELOG.md](../CHANGELOG.md) updated
 - [ ] ZIP built, checked and attached to a GitHub release with its SHA-256
+- [ ] Download link, version and size in `site/index.html` point to the new ZIP
 - [ ] (OTA) MSIX built, signed, staged and provisioned; seeder confirmed reachable
 - [ ] Results recorded in [TESTING.md](TESTING.md)
 
@@ -142,6 +144,22 @@ once; otherwise after a random delay of up to an hour. The sidebar then offers
 **Update ready, restart**, which closes the app and reopens it on the new version.
 
 Pear's own guide: [Deploying and releasing apps](https://docs.pears.com/explanation/deployment-releasing-apps-p2p).
+
+## 6. Landing page
+
+The site at [knothole.vercel.app](https://knothole.vercel.app/) is the static page in
+`site/` (one HTML file and its images, no build step). It is deployed from the Vercel
+CLI, not on push, so after changing `site/`:
+
+```sh
+cd site
+vercel link --project knothole   # once per machine; writes site/.vercel (git-ignored)
+vercel deploy --prod
+```
+
+On each release, update the download link, version and size in `site/index.html` first.
+`vercel link` may also write `site/.env.local` with a token; the static page doesn't
+need it, so delete it rather than deploy it.
 
 ## Continuous integration
 

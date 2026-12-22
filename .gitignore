@@ -5,3 +5,6 @@ renderer/dist/
 # Signing material never goes in the repo
 *.pfx
 *.p12
+
+# Vercel link for site/ (local only)
+.vercel

@@ -19,6 +19,7 @@
 
 <p align="center">
   <a href="https://github.com/Manuel-dev01/knothole/releases/latest"><b>Download</b></a> ·
+  <a href="https://knothole.vercel.app/">Website</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/ARCHITECTURE.md">Architecture</a> ·
   <a href="docs/TESTING.md">Test results</a> ·

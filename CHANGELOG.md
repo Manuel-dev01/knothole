@@ -6,6 +6,11 @@ All notable changes to Knothole. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A landing page, [knothole.vercel.app](https://knothole.vercel.app/),
+  from `site/`, hosted on Vercel.
+
 ### Changed
 
 - The app icon (window, taskbar, Start menu and installers) is the Knothole logo instead

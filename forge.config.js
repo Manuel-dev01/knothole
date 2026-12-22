@@ -137,6 +137,9 @@ module.exports = {
       name: '@electron-forge/maker-msix',
       platforms: ['win32'],
       config: {
+        // pear build requires the app file to be named <productName>.msix (the updater's
+        // bundle name); the maker's default adds platform and version.
+        outputFileName: appName,
         appManifest: path.join(__dirname, 'build', 'AppxManifest.xml'),
         packageAssets: path.join(__dirname, 'build', 'msix-assets'),
         windowsKitVersion: getWindowsKitVersion(),

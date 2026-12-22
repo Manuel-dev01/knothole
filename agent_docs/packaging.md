@@ -23,6 +23,13 @@
   exports a `.pfx` whenever no certificate file is given, even with a hook. Also,
   `@electron/windows-sign` only logs a hook's errors, so a failing hook yields an
   unsigned package without failing the build.
+- The MSIX is named `Knothole.msix` (`outputFileName: appName`). Given any other
+  name, `pear build` stops with "expected Knothole but got …", because the updater
+  addresses the bundle as `<productName>.msix`.
+- Building the MSIX needs only the Windows SDK's `makeappx`, `makepri` and `signtool`,
+  which come with the SDK features `OptionId.SigningTools` and `OptionId.UWPManaged`
+  (`winsdksetup /features …`). The full SDK bundle has 87 packages, and its default
+  selection failed here for lack of disk space.
 - macOS signing activates only when `MAC_CODESIGN_IDENTITY` is set
   (+ `KEYCHAIN_PROFILE` for notarization). The `APPLE_*` vars in the README are
   consumed by the CI action, **not** by `forge.config.js`.

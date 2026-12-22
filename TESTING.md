@@ -147,6 +147,36 @@ set ELECTRON_LOG_FILE=%CD%\knothole-log.txt
 Knothole.exe
 ```
 
+## Signed MSIX, installed on this machine (2026-12-22, version 1.0.1)
+
+`npm run make` with `KNOTHOLE_SIGN_SHA1` set (Windows SDK 10.0.26100, self-signed
+`CN=Knothole` test certificate trusted in Trusted People), then `Add-AppxPackage`.
+
+| Check                                                                    | Result                                                                   |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `npm run make` (MSIX + ZIP, signed in postMake)                          | 102 s; MSIX 185 MB                                                       |
+| Signer / status after trusting the certificate                           | `CN=Knothole` / Valid                                                    |
+| Install (`Add-AppxPackage`)                                              | 8.7 s; Version 1.0.1.0, Publisher `CN=Knothole`, SignatureKind Developer |
+| Launches with a renderer, both Bare workers (updater, chat) and no crash | **4 of 5**                                                               |
+| Welcome screen shown                                                     | yes (screenshot)                                                         |
+| Window closed (WM_CLOSE) → all processes gone (welcome screen, no room)  | 0.7 s                                                                    |
+| `pear build --win32-x64-app …/Knothole.msix`                             | Build complete; deployment folder 177 MB                                 |
+
+**The failed launch was the very first one after the first install**, from the Start
+menu. The window stayed blank: the GPU and utility processes crashed with an access
+violation in `ntdll.dll` (`0xc0000005`, Windows Error Reporting `MoAppCrash`), so no
+renderer or worker started.
+
+The cause is unknown. The four launches after it all worked:
+
+- two inside the package context (`Invoke-CommandInDesktopPackage`), one with
+  `--storage` and one without;
+- one from the Start menu;
+- one from the Start menu after uninstalling, setting the app-data folders aside and
+  reinstalling, to repeat a true first run.
+
+If the window stays blank, close it and open it again.
+
 ## Not tested yet
 
 - T6 and T8 (need a second machine on another network).

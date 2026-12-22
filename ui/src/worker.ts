@@ -105,7 +105,11 @@ export function useWorker() {
       bridge.onWorkerStderr(CHAT_WORKER, (data) => console.error(decoder.decode(data).trimEnd())),
       bridge.onWorkerExit(CHAT_WORKER, () => dispatch({ type: 'crashed' })),
       bridge.onWorkerIPC(UPDATER_WORKER, (data) => {
-        if (decoder.decode(data) === 'updated') dispatch({ type: 'update-ready' })
+        const message = decoder.decode(data)
+        // Into the same event log as the chat worker's lines, so a packaged run shows
+        // when an update was scheduled (random delay), fetched and applied.
+        console.log(`[knothole] ${new Date().toISOString()} updater: ${message}`)
+        if (message === 'updated') dispatch({ type: 'update-ready' })
       }),
       bridge.onWorkerStderr(UPDATER_WORKER, (data) =>
         console.error('updater:', decoder.decode(data).trimEnd())

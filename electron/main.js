@@ -212,6 +212,10 @@ ipcMain.handle('pear:applyUpdate', () => {
       if (message === 'pear:updateApplied') {
         pipe.removeListener('data', onData)
         resolve()
+      } else if (message.startsWith('pear:updateFailed')) {
+        // Without this the renderer waits forever on "Restarting…".
+        pipe.removeListener('data', onData)
+        reject(new Error(message.slice('pear:updateFailed'.length).trim() || 'update failed'))
       }
     }
 

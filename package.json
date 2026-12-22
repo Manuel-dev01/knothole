@@ -1,7 +1,7 @@
 {
   "name": "knothole",
   "productName": "Knothole",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "upgrade": "pear://tfnn9xn1nffzoft7qddhnkrk8qhgtgkb9z18w8m9x6u5xorbjiuo",
   "description": "",
   "license": "Apache-2.0",

@@ -35,7 +35,10 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   created/joined with our short swarm key, connected/disconnected, peer state, heartbeat
   drop with time since last heard, window shown/hidden, Go offline toggle, message
   queued/sent with delivery ms, quit). They carry key and id prefixes, never message
-  text. Packaged builds write them to a file with `ELECTRON_ENABLE_LOGGING=1` and
+  text. The renderer adds `[knothole] <ISO time> updater: <message>` for each message
+  from the updater worker (`update-scheduled <delay ms>`, `updating`, `updated`,
+  `pear:updateApplied` / `pear:updateFailed …`). If the update fails, `pear:applyUpdate`
+  rejects instead of hanging. Packaged builds write them to a file with `ELECTRON_ENABLE_LOGGING=1` and
   `ELECTRON_LOG_FILE=<path>` (no CLI flag, so paparam is unaffected). Stdout chunks
   can batch several lines into one console entry, so match `[knothole]` anywhere in a
   line.

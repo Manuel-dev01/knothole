@@ -192,6 +192,40 @@ uninstalled first.
 | Launch from the Start menu → window             | 6.4 s; renderer and both Bare workers running; welcome screen shown |
 | Window closed (WM_CLOSE) → all processes gone   | 0.4 s                                                               |
 
+## Over-the-air update, 1.0.1 → 1.0.2 (2026-12-22, one machine)
+
+1.0.2 was built and signed as above (113 s), checked to boot from `out/`, then
+`pear build` (11 s), `pear stage` (7 s) and `pear provision` (16 s, including pear's
+10 s pause) onto the provision link. The provision link was seeded on this machine. The
+installed 1.0.1 (updater on, default random delay) was then opened from the Start menu.
+Times are from the launch, or from the click.
+
+| Step                                                    | Result                                                      |
+| ------------------------------------------------------- | ----------------------------------------------------------- |
+| Launch → window                                         | 3.8 s                                                       |
+| Launch → update file appears in `pear-runtime/next/5.0` | 24.9 s                                                      |
+| Launch → full 185 MB file, size unchanged for 2 s       | by 34.2 s                                                   |
+| "Update ready, restart" shown in the sidebar            | yes (screenshot, after entering a name)                     |
+| Click → Windows deployment of 1.0.2 finished            | 15.4 s; registration deferred because the app was running   |
+| Click → all app processes gone                          | 16.5 s                                                      |
+| Installed version while the app stays closed            | still 1.0.1.0 after 180 s                                   |
+| Next launch → `Get-AppxPackage` shows 1.0.2.0           | 4 s; window at 9.1 s, running from the 1.0.2 install folder |
+| Download folder `pear-runtime/next`                     | emptied by 1.0.2 at startup                                 |
+
+What a person sees on Windows: the button closes the app and doesn't reopen it, and the
+new version starts the next time they open Knothole.
+
+The update arrived within the 60 s boot grace, so it was fetched at once. An update that
+arrives later in a session waits a random delay of up to an hour (`pear-runtime-updater`
+default); this was not timed.
+
+**First attempt failed, cause found:** after a restart of this laptop, the two
+`pear seed` processes printed "announced", but a DHT lookup found no announcement for
+either link, and the app and a test client found 0 peers. Two fresh Hyperswarm nodes on
+the same machine found each other in about 5 s. After `pear sidecar shutdown` and
+seeding again, the lookup found the seed and the update went through. If an update never
+arrives, check that the seed can be found, not just that it says "announced".
+
 ## Not tested yet
 
 - T6 and T8 (need a second machine on another network).

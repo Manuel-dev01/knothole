@@ -50,11 +50,10 @@ More detail: [agent_docs/architecture.md](agent_docs/architecture.md).
 
 ## Download
 
-<!-- TODO: link the GitHub release once it exists -->
-
 Windows x64 only for now.
 
-1. Download `Knothole-win32-x64-<version>.zip` from the releases page.
+1. Download `Knothole-win32-x64-<version>.zip` from the
+   [latest release](https://github.com/Manuel-dev01/knothole/releases/latest).
 2. Unzip it into its own folder, e.g. `C:\Knothole` (not the Desktop: some antivirus
    blocks unknown apps writing there).
 3. Run `Knothole.exe`. The build isn't code-signed, so Windows may show "Windows

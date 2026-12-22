@@ -144,6 +144,12 @@ against that copy.
 In p6-zip2's event log, the two copies logged `connected` to each other 13 ms apart,
 and each saw the other `online` 27–51 ms after that.
 
+**1.0.5 ZIP (the first GitHub release):** `npm run make:zip` 86 s, 178,764,180 bytes,
+SHA-256 `f3e21a3bd64ae70fb1fbf807f625dae88f1950467578813450cfd5a740be2d66`. Inside:
+version 1.0.5, both the history and the update-reopen fixes, no certificate or storage
+files. The same build, unpacked, with updates on: created a room (invite after 8 s), both
+Bare workers running, no errors or crash events, closed in 1.6 s.
+
 ### Logging a run on any machine
 
 The worker prints timestamped `[knothole]` event lines. To keep them in a file when

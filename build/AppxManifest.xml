@@ -6,7 +6,7 @@
   xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   IgnorableNamespaces="rescap desktop6"
 >
-  <Identity Name="Knothole" Version="1.0.4.0" Publisher="CN=Knothole" ProcessorArchitecture="x64" />
+  <Identity Name="Knothole" Version="1.0.5.0" Publisher="CN=Knothole" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Knothole</DisplayName>
     <PublisherDisplayName>Knothole</PublisherDisplayName>

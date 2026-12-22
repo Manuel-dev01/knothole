@@ -4,6 +4,24 @@ What has been tested, how, and what was measured. Every number here comes from a
 recorded run; nothing is estimated. Runs that failed are listed too, with what they
 found.
 
+## Contents
+
+- [Setup](#setup)
+- [Automated test](#automated-test)
+- [Manual test scenarios (T1–T8)](#manual-test-scenarios-t1t8)
+- [UI runs (2026-12-22)](#ui-runs-2026-12-22)
+  - [Measured, runs 5–8 (final code)](#measured-runs-58-final-code)
+  - [Runs that failed](#runs-that-failed)
+- [Packaged build (2026-12-22)](#packaged-build-2026-12-22)
+- [Windows ZIP build (2026-12-22)](#windows-zip-build-2026-12-22)
+  - [Logging a run on any machine](#logging-a-run-on-any-machine)
+- [Signed MSIX, installed on this machine (2026-12-22, version 1.0.1)](#signed-msix-installed-on-this-machine-2026-12-22-version-101)
+  - [Rebuilt with the provision link (2026-12-22)](#rebuilt-with-the-provision-link-2026-12-22)
+- [Over-the-air update, 1.0.1 → 1.0.2 (2026-12-22, one machine)](#over-the-air-update-101--102-2026-12-22-one-machine)
+- ["Update ready, restart" reopens the app on Windows (2026-12-22, one machine)](#update-ready-restart-reopens-the-app-on-windows-2026-12-22-one-machine)
+- [Blank window on the first launch of a new build (2026-12-22, cause found)](#blank-window-on-the-first-launch-of-a-new-build-2026-12-22-cause-found)
+- [Not tested yet](#not-tested-yet)
+
 ## Setup
 
 - One Windows 11 laptop. Every copy of the app runs on it with its own `--storage` dir.
@@ -47,7 +65,7 @@ found.
 | Its delivery time, including ~1 s offline     | 1133–1149 ms                                        |
 | Silent peer dropped (test pings every 500 ms) | 987–1046 ms                                         |
 
-## Manual test script (PLAN T1–T8)
+## Manual test scenarios (T1–T8)
 
 | #   | Scenario                                     | Expected                                                                   | Status                                         |
 | --- | -------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------- |

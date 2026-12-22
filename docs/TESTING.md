@@ -54,7 +54,13 @@ found.
   could be missing: run alone against the old code, the history test got 100 of the 130.
 - **One flaky run:** in a full run with the old `chat-room.js`, the heartbeat test timed
   out waiting for the drop and the suite stopped there. The heartbeat code wasn't
-  changed, and the next 2 full runs passed (drop after 1053 and 992 ms). Cause not found.
+  changed, and the next 2 full runs passed (drop after 1053 and 992 ms). The same timeout then failed
+  CI twice in a row (Linux runner, commit `2f22445`). Suspected cause: the test muted only the
+  connections B had at that moment, so a connection B registered later (or a duplicate
+  that Hyperswarm swapped in) kept answering pings. Not reproduced locally (B was attached
+  in 12 of 12 probe runs). The test now waits until both sides see each other and mutes
+  B's sender for every connection; 4 local runs passed after the change (drop after
+  999–1044 ms).
 - **Packaged build with that change** (`npm run package`, 36 s): boots, creates a room
   (invite after 7.7 s), both Bare workers running, no errors; closed in 2.2 s.
 

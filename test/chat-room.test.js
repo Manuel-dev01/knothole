@@ -164,11 +164,18 @@ test('heartbeat drops a connection whose pongs stop', async (t) => {
   const topic = b4a.alloc(32, 7)
   a.swarm.join(topic)
   b.swarm.join(topic)
+  const aKey = b4a.toString(a.swarm.keyPair.publicKey, 'hex')
   const bKey = b4a.toString(b.swarm.keyPair.publicKey, 'hex')
-  await until(() => a.presence.stateOf(bKey) === 'online', 20000, 'connected')
+  await until(
+    () => a.presence.stateOf(bKey) === 'online' && b.presence.stateOf(aKey) === 'online',
+    20000,
+    'connected both ways'
+  )
 
   // B stops answering pings without closing anything, like a machine that went to sleep.
-  for (const p of b.presence.peers.values()) p.message = null
+  // Muting B's sender (not just its current connections) also covers a connection that
+  // Hyperswarm opens or swaps in later, which would otherwise keep answering.
+  b.presence._send = () => {}
 
   const ms = await until(() => a.presence.heartbeatDrops > 0, 10000, 'heartbeat drop')
   t.pass(`A dropped the silent connection after ${ms} ms (ping every 500 ms in this test)`)

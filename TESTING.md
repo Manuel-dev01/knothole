@@ -167,7 +167,8 @@ menu. The window stayed blank: the GPU and utility processes crashed with an acc
 violation in `ntdll.dll` (`0xc0000005`, Windows Error Reporting `MoAppCrash`), so no
 renderer or worker started.
 
-The cause is unknown. The four launches after it all worked:
+The cause was found later the same day: antivirus sandboxing (see "Blank window on the
+first launch of a new build" below). The four launches after it all worked:
 
 - two inside the package context (`Invoke-CommandInDesktopPackage`), one with
   `--storage` and one without;
@@ -252,6 +253,32 @@ start that the click triggers.
 closed without reopening (the run from the published 1.0.3 build). A non-detached child
 starts but is killed when the app exits. `cmd /c start` gives PowerShell its own
 console (minimised, then hidden by `-WindowStyle Hidden`).
+
+## Blank window on the first launch of a new build (2026-12-22, cause found)
+
+**Symptom:** the window opens blank. Two Chromium child processes (at least one a GPU
+process) crash at startup with an access violation in `ntdll.dll` (`0xc0000005`,
+offset `0x1a12d`, Windows Error Reporting `MoAppCrash`). The renderer and the Bare
+workers only start once Windows Error Reporting has finished with the crashed processes:
+37 s after launch in one measured run, never in the first one, which was closed blank.
+
+**Cause: the antivirus on the test machine (Avast) sandboxing a new, unknown
+executable.** Avast's AutoSandbox log names every `Knothole.exe` it saw, with its
+decision:
+
+| MSIX launches on this machine                                      | Avast sandboxed it                     | Crashed |
+| ------------------------------------------------------------------ | -------------------------------------- | ------- |
+| First run of each new build (1.0.1, 1.0.2, 1.0.3, 1.0.4)           | 4 of 4                                 | 4 of 4  |
+| All other MSIX launches that day (at least 11, including 4 trials) | 0 of them (file on the exception list) | 0       |
+
+The 4 trials installed a build that had already run, launched it from the Start menu,
+and measured the renderer starting 3.7–4.4 s after the main process. Two unpacked
+(non-MSIX) builds were also sandboxed once, with no crash events.
+
+**What a user sees:** with Avast, or other antivirus that sandboxes unknown programs, the
+first launch of each new version, including the one after an update, can open blank.
+Closing and reopening it fixes it. Knothole's code can't prevent it. A code-signing
+certificate with reputation would reduce it; the self-signed test certificate has none.
 
 ## Not tested yet
 

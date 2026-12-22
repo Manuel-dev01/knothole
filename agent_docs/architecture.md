@@ -45,8 +45,7 @@ The code is small — read it for the wiring; below are only the non-obvious fac
 - **Update restart on Windows (MSIX):** Windows defers an MSIX update while the app runs
   and registers it when the app is next opened through the shell, so `app.relaunch()`
   (which starts the old exe directly) can't be used. `reopenMsixAfterExit()` in
-  `electron/main.js` runs `cmd /c start "" /min powershell -WindowStyle Hidden
--EncodedCommand …`; the script waits for our pid and the package's other processes,
+  `electron/main.js` starts a hidden PowerShell through `cmd /c start`; the script waits for our pid and the package's other processes,
   then opens `shell:AppsFolder\<PFN>!App`. Don't spawn `powershell.exe` with
   `detached: true` directly: without a console it never starts. A non-detached child is
   killed when the app exits.

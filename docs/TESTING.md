@@ -176,6 +176,13 @@ version 1.0.5, both the history and the update-reopen fixes, no certificate or s
 files. The same build, unpacked, with updates on: created a room (invite after 8 s), both
 Bare workers running, no errors or crash events, closed in 1.6 s.
 
+**1.0.6 ZIP (new app icon):** `npm run make:zip` 99 s, 179,116,037 bytes, SHA-256
+`740a92b707c300cbbc8036883db5402f536599e2541238cfcc3a1796ba0f7d35`. Inside: version 1.0.6,
+the Knothole logo as the exe icon, and no `docs/`, `site/` or `.github/` (now excluded
+from the package). Extracted with Windows' Expand-Archive, then two copies: user1 created
+a room (invite after 8.0 s), user2 joined with it 8.1 s later, same room, no errors in
+either, closed in 1.9 s and 2.2 s.
+
 ### Logging a run on any machine
 
 The worker prints timestamped `[knothole]` event lines. To keep them in a file when

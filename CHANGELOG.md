@@ -6,6 +6,11 @@ All notable changes to Knothole. The format follows
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-22
+
+Windows ZIP on
+[GitHub Releases](https://github.com/Manuel-dev01/knothole/releases/tag/knothole-1.0.6).
+
 ### Added
 
 - A landing page, [knothole.vercel.app](https://knothole.vercel.app/),
@@ -68,5 +73,6 @@ First signed MSIX build, staged and provisioned over Pear.
 - Signed MSIX packaging and over-the-air updates through `pear-runtime`; Windows ZIP
   builds.
 
-[Unreleased]: https://github.com/Manuel-dev01/knothole/compare/knothole-1.0.5...HEAD
+[Unreleased]: https://github.com/Manuel-dev01/knothole/compare/knothole-1.0.6...HEAD
+[1.0.6]: https://github.com/Manuel-dev01/knothole/releases/tag/knothole-1.0.6
 [1.0.5]: https://github.com/Manuel-dev01/knothole/releases/tag/knothole-1.0.5

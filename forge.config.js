@@ -68,12 +68,14 @@ function signMsix(file) {
 
 let packagerConfig = {
   icon: 'build/icon',
-  // UI sources, tests and build config stay out of the app; renderer/dist is what ships.
+  // UI sources, tests, build config and repo-only files stay out of the app; renderer/dist is what ships.
   // (Added to packager's default ignores; devDependencies are pruned separately.)
   ignore: [
     /^\/ui(\/|$)/,
     /^\/shared(\/|$)/,
     /^\/test(\/|$)/,
+    // Repo-only content: docs and screenshots, the landing page, CI workflows.
+    /^\/(docs|site|\.github)(\/|$)/,
     /^\/vite\.config\.mjs$/,
     /^\/tsconfig(\.\w+)?\.json$/
   ],

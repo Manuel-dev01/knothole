@@ -1,7 +1,7 @@
 {
   "name": "knothole",
   "productName": "Knothole",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "upgrade": "pear://tfnn9xn1nffzoft7qddhnkrk8qhgtgkb9z18w8m9x6u5xorbjiuo",
   "description": "Peer-to-peer desktop chat with no server: rooms by invite, presence, and an offline message queue.",
   "license": "Apache-2.0",

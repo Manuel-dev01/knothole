@@ -148,18 +148,18 @@ Pear's own guide: [Deploying and releasing apps](https://docs.pears.com/explanat
 ## 6. Landing page
 
 The site at [knothole.vercel.app](https://knothole.vercel.app/) is the static page in
-`site/` (one HTML file and its images, no build step). It is deployed from the Vercel
-CLI, not on push, so after changing `site/`:
+`site/` (one HTML file and its images, no build step). The Vercel project `knothole` is
+connected to this repository with **Root Directory** `site`:
 
-```sh
-cd site
-vercel link --project knothole   # once per machine; writes site/.vercel (git-ignored)
-vercel deploy --prod
-```
+- A push to `main` that changes `site/` deploys to production automatically.
+- Pushes that don't touch `site/` are skipped (Ignored Build Step:
+  `git diff --quiet HEAD^ HEAD -- .`).
+- To deploy again without a change, use **Redeploy** in the Vercel dashboard, or
+  `vercel redeploy <deployment-url> --target production`.
+- If a deploy breaks the site, `vercel promote <last-good-deployment-url>` puts the
+  previous one back.
 
-On each release, update the download link, version and size in `site/index.html` first.
-`vercel link` may also write `site/.env.local` with a token; the static page doesn't
-need it, so delete it rather than deploy it.
+On each release, update the download link, version and size in `site/index.html`.
 
 ## Continuous integration
 

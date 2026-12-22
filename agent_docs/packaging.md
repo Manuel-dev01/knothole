@@ -13,6 +13,16 @@
 - `AppxManifest.xml`: Publisher CN must equal the signing cert's CN and stay stable
   across builds or Windows rejects OTA updates. Rebrand fields appear in several
   places; only Version is auto-synced.
+- **MSIX signing** (`forge.config.js`): with `KNOTHOLE_SIGN_SHA1=<thumbprint>`, the MSIX
+  maker's own signing is off and `postMake` signs each `.msix` with the Windows SDK's
+  `signtool /sha1 … /s My` (a cert in the CurrentUser store; no `.pfx`), then checks
+  that `Get-AuthenticodeSignature` reports the manifest's Publisher as signer, failing
+  the build otherwise. `WINDOWS_SIGN_HOOK` (the template's CI path) still goes to the
+  maker. With neither set, the MSIX is **unsigned**: left to itself,
+  `electron-windows-msix` creates a 99-year exportable "dev cert" in the user's store and
+  exports a `.pfx` whenever no certificate file is given, even with a hook. Also,
+  `@electron/windows-sign` only logs a hook's errors, so a failing hook yields an
+  unsigned package without failing the build.
 - macOS signing activates only when `MAC_CODESIGN_IDENTITY` is set
   (+ `KEYCHAIN_PROFILE` for notarization). The `APPLE_*` vars in the README are
   consumed by the CI action, **not** by `forge.config.js`.

@@ -1,11 +1,13 @@
 const fs = require('fs')
 const path = require('path')
+const { execFileSync } = require('child_process')
 const plink = require('pear-link')
 
 const pkg = require('./package.json')
 const appName = pkg.productName ?? pkg.name
 
-function getWindowsKitVersion() {
+/** @returns {{ version: string, binDir: string } | undefined} newest installed Windows SDK */
+function getWindowsKit() {
   const programFiles = process.env['PROGRAMFILES(X86)'] || process.env.PROGRAMFILES
   if (!programFiles) return undefined
   const kitsDir = path.join(programFiles, 'Windows Kits')
@@ -18,10 +20,49 @@ function getWindowsKitVersion() {
         .filter((d) => /^\d+\.\d+\.\d+\.\d+$/.test(d))
         .sort()
         .pop()
-      if (version) return version
+      if (version) return { version, binDir: path.join(binDir, version) }
     }
   } catch {
     return undefined
+  }
+}
+
+function getWindowsKitVersion() {
+  return getWindowsKit()?.version
+}
+
+// MSIX signing (see agent_docs/packaging.md):
+// - KNOTHOLE_SIGN_SHA1 = thumbprint of a code-signing cert in the CurrentUser\My store whose
+//   subject equals the AppxManifest Publisher. postMake signs each .msix with the SDK's
+//   signtool and checks the signer, failing the build if either goes wrong. No .pfx needed.
+// - WINDOWS_SIGN_HOOK = the template's hook (CI), passed through to the MSIX maker.
+// - Neither: the MSIX is left unsigned. (electron-windows-msix would otherwise create a
+//   self-signed "dev cert" in the user's certificate store and export a .pfx, silently.)
+const signSha1 = process.env.KNOTHOLE_SIGN_SHA1?.replace(/\s/g, '')
+const appxManifest = path.join(__dirname, 'build', 'AppxManifest.xml')
+
+function manifestPublisher() {
+  const match = fs.readFileSync(appxManifest, 'utf-8').match(/<Identity [^>]*Publisher="([^"]*)"/)
+  if (!match) throw new Error('No Identity Publisher in build/AppxManifest.xml')
+  return match[1]
+}
+
+function signMsix(file) {
+  const kit = getWindowsKit()
+  if (!kit) throw new Error('KNOTHOLE_SIGN_SHA1 is set but no Windows SDK (signtool) was found')
+  const signtool = path.join(kit.binDir, 'x64', 'signtool.exe')
+  execFileSync(signtool, ['sign', '/sha1', signSha1, '/s', 'My', '/fd', 'SHA256', file], {
+    stdio: 'inherit'
+  })
+  const signer = execFileSync('powershell', [
+    '-NoProfile',
+    '-Command',
+    `(Get-AuthenticodeSignature -LiteralPath '${file.replace(/'/g, "''")}').SignerCertificate.Subject`
+  ])
+    .toString()
+    .trim()
+  if (signer !== manifestPublisher()) {
+    throw new Error(`${file} is signed by "${signer}", not "${manifestPublisher()}"`)
   }
 }
 
@@ -99,13 +140,13 @@ module.exports = {
         appManifest: path.join(__dirname, 'build', 'AppxManifest.xml'),
         packageAssets: path.join(__dirname, 'build', 'msix-assets'),
         windowsKitVersion: getWindowsKitVersion(),
-        ...(process.env.WINDOWS_SIGN_HOOK
+        ...(process.env.WINDOWS_SIGN_HOOK && !signSha1
           ? {
               windowsSignOptions: {
                 hookModulePath: process.env.WINDOWS_SIGN_HOOK
               }
             }
-          : {})
+          : { sign: false }) // signed in postMake (KNOTHOLE_SIGN_SHA1), or not at all
       }
     },
     {
@@ -216,6 +257,7 @@ module.exports = {
         if (result.platform !== 'win32') continue
         for (const artifact of result.artifacts) {
           if (!artifact.endsWith('.msix')) continue
+          if (signSha1) signMsix(artifact)
           const standardDir = path.join(__dirname, 'out', `${appName}-win32-${result.arch}`)
           fs.mkdirSync(standardDir, { recursive: true })
           const dest = path.join(standardDir, path.basename(artifact))

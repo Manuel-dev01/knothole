@@ -322,9 +322,11 @@ seed (1 announcer, 3 relays). The installed 1.0.4 was opened from the Start menu
 1.0.4's button closes the app without reopening it (the reopen fix shipped after 1.0.4),
 so the new version started at the next launch.
 
-**Seen during this run:** at the default window size (1000×640) the bottom of the
-sidebar doesn't fit. "Join with an invite" is cut off, and the profile row and the
-"Update ready, restart" button below it are hidden until the window is made taller.
+**Not a bug, a capture artefact:** a window capture during this run seemed to show the
+sidebar cut off at the bottom. The display is scaled to 125%, so the 1000×640 window is
+1250×800 physical pixels, and the capture tool (not DPI-aware) recorded only the top-left
+1000×640. A DPI-aware capture shows the whole sidebar, and in a dev copy at the default
+size the sidebar's last row ends exactly at the bottom of the 578 px page.
 
 ## Blank window on the first launch of a new build (2026-12-22, cause found)
 

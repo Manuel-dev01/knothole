@@ -177,6 +177,21 @@ The cause is unknown. The four launches after it all worked:
 
 If the window stays blank, close it and open it again.
 
+### Rebuilt with the provision link (2026-12-22)
+
+After `pear stage` and `pear provision`, `upgrade` was pointed at the provision link
+and the MSIX rebuilt (same version 1.0.1). Windows won't install a package with the
+same identity but different contents over the installed one, so the old one was
+uninstalled first.
+
+| Check                                           | Result                                                              |
+| ----------------------------------------------- | ------------------------------------------------------------------- |
+| `npm run make` (MSIX + ZIP, signed in postMake) | 123 s; signer `CN=Knothole` / Valid                                 |
+| Uninstall (`Remove-AppxPackage`) / install      | 3.2 s / 9.4 s                                                       |
+| Installed `package.json`                        | version 1.0.1, `upgrade` = the provision link                       |
+| Launch from the Start menu → window             | 6.4 s; renderer and both Bare workers running; welcome screen shown |
+| Window closed (WM_CLOSE) → all processes gone   | 0.4 s                                                               |
+
 ## Not tested yet
 
 - T6 and T8 (need a second machine on another network).

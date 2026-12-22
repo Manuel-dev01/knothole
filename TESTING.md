@@ -119,6 +119,34 @@ and quit through the `--create` / `--invite` startup flags and the console log.
 
 `protomux` is in the packaged `node_modules`; `brittle` (dev only) and `test/` are not.
 
+## Windows ZIP build (2026-12-22)
+
+`npm run make:zip` (91 s), then the ZIP unzipped with `Expand-Archive` into a fresh
+folder outside the repo, as on a second machine, and the same check as above run
+against that copy.
+
+| Check                                      | Run p6-zip1       | Run p6-zip2 (with event log) |
+| ------------------------------------------ | ----------------- | ---------------------------- |
+| ZIP size                                   | 179 MB            | 179 MB                       |
+| user1 creates a room: invite printed after | 9.2 s             | 6.7 s                        |
+| user2 pairs with that invite               | 30.3 s, same room | 9.5 s, same room             |
+| Errors                                     | none              | none                         |
+| Window closed (WM_CLOSE) → process exited  | 3.1 s, 4.0 s      | 2.2 s, 2.6 s                 |
+
+In p6-zip2's event log, the two copies logged `connected` to each other 13 ms apart,
+and each saw the other `online` 27–51 ms after that.
+
+### Logging a run on any machine
+
+The worker prints timestamped `[knothole]` event lines. To keep them in a file when
+starting the packaged app:
+
+```bat
+set ELECTRON_ENABLE_LOGGING=1
+set ELECTRON_LOG_FILE=%CD%\knothole-log.txt
+Knothole.exe
+```
+
 ## Not tested yet
 
 - T6 and T8 (need a second machine on another network).

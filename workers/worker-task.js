@@ -102,6 +102,7 @@ class WorkerTask extends ReadyResource {
 
     this.presence = new Presence({
       lastSeen: local.lastSeen,
+      log: (line) => this._log(line),
       onchange: () => {
         this._persistLocal()
         this.debouncePresence()
@@ -175,6 +176,7 @@ class WorkerTask extends ReadyResource {
 
     switch (message.type) {
       case 'quit': {
+        this._log('quit')
         this.emit('quit') // the entry (chat.js) runs its goodbye handlers and exits
         return
       }
@@ -201,7 +203,11 @@ class WorkerTask extends ReadyResource {
       }
 
       case 'set-visibility': {
-        this.presence.setState(message.visible ? 'online' : 'away')
+        const state = message.visible ? 'online' : 'away'
+        if (state !== this.presence.state) {
+          this._log(`window ${message.visible ? 'shown' : 'hidden'}: ${state}`)
+        }
+        this.presence.setState(state)
         this.debouncePresence()
         return
       }
@@ -244,6 +250,7 @@ class WorkerTask extends ReadyResource {
           writer: this.room.writerKey
         })
         this.delivery.track(id, seq, at)
+        this._log(`queued ${id.slice(0, 8)} (seq ${seq})`)
         // Written straight away: if the app quits right after a send, the message must
         // still show as Queued (with its send time) on the next launch.
         this._persistLocal(true)
@@ -256,6 +263,7 @@ class WorkerTask extends ReadyResource {
         const offline = !!message.offline
         if (offline === this.offline) return
         this.offline = offline
+        this._log(offline ? 'go offline (toggle)' : 'back online (toggle)')
         this._sendState()
         if (offline) await this.swarm.suspend()
         else await this.swarm.resume()
@@ -268,6 +276,7 @@ class WorkerTask extends ReadyResource {
   async _enterRoom(invite) {
     if (!this.profile.name) this.profile.name = `User ${Date.now()}`
     this._setState(invite ? 'joining' : 'creating')
+    this._log(invite ? 'joining a room' : 'creating a room')
 
     const room = new ChatRoom(this.store, this.swarm, invite)
     room.on('update', () => this.debounceMessages())
@@ -315,6 +324,9 @@ class WorkerTask extends ReadyResource {
     console.log(`Storage: ${this.storage}`)
     console.log(`Name: ${this.profile.name}`)
     console.log(`Invite: ${this.invite}`)
+    this._log(
+      `in the room; my swarm key ${b4a.toString(this.swarm.keyPair.publicKey, 'hex').slice(0, 8)}`
+    )
   }
 
   /**
@@ -375,7 +387,24 @@ class WorkerTask extends ReadyResource {
 
   _checkDelivery() {
     if (!this.room || !this.room.opened) return
-    if (this.delivery.update(heldByPeers(this.room.localCore)) > 0) this._sendMessages()
+    const waiting = []
+    for (const [id, r] of this.delivery.records) if (!r.sent) waiting.push(id)
+    if (this.delivery.update(heldByPeers(this.room.localCore)) === 0) return
+    for (const id of waiting) {
+      const status = this.delivery.status(id)
+      if (status?.state === 'sent') this._log(`sent ${id.slice(0, 8)} after ${status.ms} ms`)
+    }
+    this._sendMessages()
+  }
+
+  /**
+   * Timestamped event line on stdout, which reaches the renderer console (and, with
+   * ELECTRON_ENABLE_LOGGING, the terminal). For measuring runs across machines, where
+   * the UI can't be driven by a script. Only keys, ids and timings: no message text.
+   * @param {string} line
+   */
+  _log(line) {
+    console.log(`[knothole] ${new Date().toISOString()} ${line}`)
   }
 
   // Our member record: name, sticker and the swarm key peers will see us connect with.

@@ -109,6 +109,14 @@ module.exports = {
       }
     },
     {
+      // Unsigned ZIP of the packaged app, for testing on another Windows machine
+      // without the Windows SDK or a certificate: `npm run make:zip`, unzip, run
+      // Knothole.exe. OTA updates stay off outside an MSIX install.
+      name: '@electron-forge/maker-zip',
+      platforms: ['win32'],
+      config: {}
+    },
+    {
       name: 'pear-electron-forge-maker-appimage',
       platforms: ['linux'],
       config: {

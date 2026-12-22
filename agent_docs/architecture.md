@@ -31,6 +31,14 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   so fonts are bundled from `@fontsource*` and Vite must not inline them as `data:` URIs.
 - Worker stdout/stderr reach the renderer and are logged to its console by `ui/src/worker.ts`;
   packaged tests read the `Invite: …` line there via `ELECTRON_ENABLE_LOGGING`.
+- **Event log:** the chat worker prints `[knothole] <ISO time> <event>` lines (room
+  created/joined with our short swarm key, connected/disconnected, peer state, heartbeat
+  drop with time since last heard, window shown/hidden, Go offline toggle, message
+  queued/sent with delivery ms, quit). They carry key and id prefixes, never message
+  text. Packaged builds write them to a file with `ELECTRON_ENABLE_LOGGING=1` and
+  `ELECTRON_LOG_FILE=<path>` (no CLI flag, so paparam is unaffected). Stdout chunks
+  can batch several lines into one console entry, so match `[knothole]` anywhere in a
+  line.
 - **Presence** (`workers/presence.js`): a protomux channel `knothole/presence` on every
   swarm connection carrying JSON `state` (online/away), `ping` and `pong`. "Online" means
   _connected to this device_, nothing more. Pings go every 10 s; a ping still unanswered

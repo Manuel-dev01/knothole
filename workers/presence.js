@@ -25,16 +25,18 @@ const PING_MS = 10_000
  * @property {OwnState | null} state null until their first state message
  * @property {boolean} awaitingPong
  * @property {any} timer
+ * @property {number} lastHeard when anything last arrived from them (for logs only)
  */
 
 class Presence {
   /**
-   * @param {{ onchange?: () => void, pingMs?: number, lastSeen?: Record<string, number> }} [opts]
+   * @param {{ onchange?: () => void, log?: (line: string) => void, pingMs?: number, lastSeen?: Record<string, number> }} [opts]
    */
-  constructor({ onchange = () => {}, pingMs = PING_MS, lastSeen = {} } = {}) {
+  constructor({ onchange = () => {}, log = () => {}, pingMs = PING_MS, lastSeen = {} } = {}) {
     /** @type {OwnState} */
     this.state = 'online'
     this.onchange = onchange
+    this.log = log
     this.pingMs = pingMs
     /** @type {Map<string, Peer>} connected peers by swarm key */
     this.peers = new Map()
@@ -50,7 +52,15 @@ class Presence {
     const mux = Protomux.from(conn)
 
     /** @type {Peer} */
-    const peer = { key, conn, message: null, state: null, awaitingPong: false, timer: null }
+    const peer = {
+      key,
+      conn,
+      message: null,
+      state: null,
+      awaitingPong: false,
+      timer: null,
+      lastHeard: Date.now()
+    }
 
     const channel = mux.createChannel({
       protocol: PROTOCOL,
@@ -65,6 +75,9 @@ class Presence {
     peer.timer = setInterval(() => {
       if (peer.awaitingPong) {
         this.heartbeatDrops++
+        this.log(
+          `heartbeat drop ${short(key)}: nothing heard for ${Date.now() - peer.lastHeard} ms`
+        )
         conn.destroy(new Error('Presence heartbeat timed out'))
         return
       }
@@ -78,10 +91,12 @@ class Presence {
       if (this.peers.get(key) !== peer) return
       this.peers.delete(key)
       this.lastSeen.set(key, Date.now())
+      this.log(`disconnected ${short(key)}`)
       this.onchange()
     })
 
     this.peers.set(key, peer)
+    this.log(`connected ${short(key)}`)
     this.onchange()
   }
 
@@ -126,6 +141,7 @@ class Presence {
     } catch {
       return
     }
+    peer.lastHeard = Date.now()
     if (msg.type === 'ping') return this._send(peer, { type: 'pong' })
     if (msg.type === 'pong') {
       peer.awaitingPong = false
@@ -134,9 +150,15 @@ class Presence {
     if (msg.type === 'state' && (msg.state === 'online' || msg.state === 'away')) {
       if (peer.state === msg.state) return
       peer.state = msg.state
+      this.log(`state ${short(peer.key)} ${msg.state}`)
       this.onchange()
     }
   }
+}
+
+/** First 8 hex chars of a swarm key, enough to tell peers apart in a log. */
+function short(key) {
+  return key.slice(0, 8)
 }
 
 module.exports = Presence

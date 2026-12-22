@@ -21,7 +21,11 @@
   those in the `snapcraft` block is silently ignored.
 - The flatpak maker emits a **tarball** consumed by `flatpak/*.yml`, whose
   URLs/sha512 are localhost placeholders; version syncs by hand in three places.
-- deb/rpm/zip makers are installed but unconfigured. The prebuild plugins rename
+- No deb/rpm makers are installed. The zip maker (`@electron-forge/maker-zip`) is
+  configured for **win32 only**: `npm run make:zip` builds just the ZIP (no Windows SDK
+  or certificate needed), while `npm run make` on Windows runs MSIX **and** ZIP, and the
+  MSIX maker fails without the Windows SDK. The ZIP is unsigned and its updater stays
+  off, so it is for test machines, not releases. The prebuild plugins rename
   (not merge) darwin prebuilds and prune non-target platforms.
 - `allowScripts` is a convention for allow-scripts tooling — nothing enforces it
   locally.

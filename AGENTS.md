@@ -26,6 +26,7 @@ npm test                             # brittle, under Node, against a local hype
 npm run format                       # prettier --write . && lunte --fix
 npm run package                      # → out/Knothole-<platform>-<arch>/
 npm run make                         # → installers in out/make/
+npm run make:zip                     # → unsigned ZIP for Windows test machines (no SDK needed)
 ```
 
 `start`/`package`/`make` all fail at the forge gate until `package.json#upgrade`

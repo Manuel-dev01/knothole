@@ -4,6 +4,13 @@ All notable changes to Knothole. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The app icon (window, taskbar, Start menu and installers) is the Knothole logo instead
+  of the template's pear.
+
 ## [1.0.5] - 2026-12-22
 
 First public release, as a Windows ZIP on
@@ -56,4 +63,5 @@ First signed MSIX build, staged and provisioned over Pear.
 - Signed MSIX packaging and over-the-air updates through `pear-runtime`; Windows ZIP
   builds.
 
+[Unreleased]: https://github.com/Manuel-dev01/knothole/compare/knothole-1.0.5...HEAD
 [1.0.5]: https://github.com/Manuel-dev01/knothole/releases/tag/knothole-1.0.5

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "schema": [
     {
       "name": "writer",
@@ -89,6 +89,42 @@
           "required": true,
           "type": "string",
           "version": 2
+        }
+      ]
+    },
+    {
+      "name": "member",
+      "namespace": "knothole",
+      "compact": false,
+      "flagsPosition": 3,
+      "fields": [
+        {
+          "name": "writerKey",
+          "required": true,
+          "type": "buffer",
+          "version": 3
+        },
+        {
+          "name": "swarmKey",
+          "required": true,
+          "type": "buffer",
+          "version": 3
+        },
+        {
+          "name": "name",
+          "required": true,
+          "type": "string",
+          "version": 3
+        },
+        {
+          "name": "sticker",
+          "type": "string",
+          "version": 3
+        },
+        {
+          "name": "color",
+          "type": "string",
+          "version": 3
         }
       ]
     }

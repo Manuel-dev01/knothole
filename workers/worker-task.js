@@ -7,6 +7,8 @@ const ReadyResource = require('ready-resource')
 const z32 = require('z32')
 
 const ChatRoom = require('./chat-room')
+const { Delivery, heldByPeers } = require('./delivery')
+const Presence = require('./presence')
 
 /** @typedef {import('../shared/protocol').WorkerState} WorkerState */
 /** @typedef {import('../shared/protocol').WorkerCommand} WorkerCommand */
@@ -14,6 +16,18 @@ const ChatRoom = require('./chat-room')
 /** @typedef {import('../shared/protocol').Profile} Profile */
 /** @typedef {import('../shared/protocol').StickerId} StickerId */
 /** @typedef {import('../shared/protocol').ChatMessage} ChatMessage */
+/** @typedef {import('../shared/protocol').Member} Member */
+
+/**
+ * Local, non-replicated state kept by the entry (chat.js) in app-storage/local.json.
+ * @typedef {object} LocalState
+ * @property {Record<string, import('./delivery').Tracked>} [delivery]
+ * @property {Record<string, number>} [lastSeen] swarm key (hex) → ms
+ */
+
+// While messages are queued and a peer is connected, re-check delivery this often, in
+// case a peer's progress arrives without the core's 'remote-contiguous-length' event.
+const DELIVERY_POLL_MS = 100
 
 // Mirror MAX_NAME_LENGTH and MAX_ROOM_NAME_LENGTH in shared/protocol.ts.
 const MAX_NAME_LENGTH = 40
@@ -29,6 +43,10 @@ const INVALID_INVITE =
  * @property {string} [name] test shortcut: use this name
  * @property {Partial<Profile>} [profile] loaded by the entry (chat.js)
  * @property {(profile: Profile) => Promise<void>} [saveProfile]
+ * @property {LocalState} [local]
+ * @property {(local: LocalState, opts?: { now?: boolean }) => void} [saveLocal] coalesced
+ *   unless now=true
+ * @property {object} [swarmOpts] extra Hyperswarm options (tests pass a testnet bootstrap)
  */
 
 // The worker's state machine, pushed to the UI as { type: 'state', ... }:
@@ -74,19 +92,47 @@ class WorkerTask extends ReadyResource {
     /** @type {ChatRoom | null} */
     this.room = null
 
+    this.swarmOpts = opts.swarmOpts || {}
+    this.saveLocal = opts.saveLocal || (() => {})
+    const local = opts.local || {}
+
     this.store = new Corestore(storage)
-    this.swarm = new Hyperswarm()
-    this.swarm.on('connection', (/** @type {any} */ conn) => {
-      this.store.replicate(conn)
-      this._peers(1)
-      conn.once('close', () => this._peers(-1))
+    /** @type {any} created in _open, once the store can derive our key pair */
+    this.swarm = null
+
+    this.presence = new Presence({
+      lastSeen: local.lastSeen,
+      onchange: () => {
+        this._persistLocal()
+        this.debouncePresence()
+      }
     })
+    this.delivery = new Delivery({
+      records: local.delivery,
+      onsave: () => this._persistLocal()
+    })
+    /** @type {ChatMessage[]} last messages read from the view */
+    this.messages = []
+    this.deliveryTimer = null
 
     this.debounceMessages = debounce(() => this._messages())
+    this.debouncePresence = debounce(() => this._sendPresence())
   }
 
   async _open() {
     await this.store.ready()
+
+    // A stable swarm identity: the key pair is derived from this store's primary key, so
+    // our member record's swarmKey stays valid across restarts.
+    const keyPair = await this.store.createKeyPair('knothole-swarm')
+    this.swarm = new Hyperswarm({ keyPair, ...this.swarmOpts })
+    this.swarm.on('connection', (/** @type {any} */ conn) => {
+      this.store.replicate(conn)
+      this.presence.attach(conn) // synchronously, so the peer's channel open isn't rejected
+      this._peers(1)
+      this._checkDelivery()
+      conn.once('close', () => this._peers(-1))
+    })
 
     this.pipe.on('data', (/** @type {Uint8Array} */ data) => {
       this._onCommand(data).catch((/** @type {Error} */ err) =>
@@ -103,10 +149,18 @@ class WorkerTask extends ReadyResource {
   }
 
   async _close() {
+    clearInterval(this.deliveryTimer)
+    this.presence.destroy()
+    // Drop connections first, so peers see us go offline now rather than at their next
+    // heartbeat; the rest of closing can take a moment.
+    for (const conn of this.swarm?.connections ?? []) conn.destroy()
     this.room?.cancelPairing()
     await this.room?.close()
-    await this.swarm.destroy()
+    // Store before swarm: swarm.destroy() unannounces from the DHT, which took ~15 s when
+    // timed on 2026-12-22, longer than electron/main.js waits before it kills the
+    // worker. Only that unannounce may get cut off; the data is closed by then.
     await this.store.close()
+    await this.swarm?.destroy()
   }
 
   /** @param {Uint8Array} data */
@@ -120,6 +174,11 @@ class WorkerTask extends ReadyResource {
     }
 
     switch (message.type) {
+      case 'quit': {
+        this.emit('quit') // the entry (chat.js) runs its goodbye handlers and exits
+        return
+      }
+
       case 'get-state': {
         this._sendState()
         if (this.state === 'room') await this.debounceMessages()
@@ -137,6 +196,13 @@ class WorkerTask extends ReadyResource {
         }
         await this.saveProfile(this.profile)
         this._setState(this.state)
+        if (this.state === 'room') await this._writeMember()
+        return
+      }
+
+      case 'set-visibility': {
+        this.presence.setState(message.visible ? 'online' : 'away')
+        this.debouncePresence()
         return
       }
 
@@ -169,13 +235,20 @@ class WorkerTask extends ReadyResource {
         if (this.state !== 'room' || !this.room) return
         const text = String(message.text || '')
         if (!text.trim()) return
-        await this.room.addMessage(text, {
+        const at = Date.now()
+        const { id, seq } = await this.room.addMessage(text, {
           name: this.profile.name,
-          at: Date.now(),
+          at,
           sticker: this.profile.sticker,
           color: this.profile.color,
           writer: this.room.writerKey
         })
+        this.delivery.track(id, seq, at)
+        // Written straight away: if the app quits right after a send, the message must
+        // still show as Queued (with its send time) on the next launch.
+        this._persistLocal(true)
+        this._checkDelivery()
+        this._sendMessages()
         return
       }
 
@@ -186,6 +259,7 @@ class WorkerTask extends ReadyResource {
         this._sendState()
         if (offline) await this.swarm.suspend()
         else await this.swarm.resume()
+        this.debouncePresence()
       }
     }
   }
@@ -222,10 +296,22 @@ class WorkerTask extends ReadyResource {
       await room.update()
       this.roomName = await room.getRoomName()
     }
+    await this._writeMember()
+
+    // Delivery: the hint may predate this run, so anything it covers at boot is "sent,
+    // time unknown". After that, learn of progress as it happens.
+    this.delivery.update(heldByPeers(room.localCore), { timeKnown: false })
+    room.localCore.on('remote-contiguous-length', () => this._checkDelivery())
+    room.on('update', () => this._checkDelivery())
+    this.deliveryTimer = setInterval(() => {
+      if (this.peers > 0 && this.delivery.queued > 0) this._checkDelivery()
+    }, DELIVERY_POLL_MS)
+
     this._setState('room')
     await this.debounceMessages()
+    await this._sendPresence()
 
-    // Read by tests through the renderer console (scratch/tools/pkg-pair.mjs).
+    // Read by the packaged-build check through the renderer console (TESTING.md).
     console.log(`Storage: ${this.storage}`)
     console.log(`Name: ${this.profile.name}`)
     console.log(`Invite: ${this.invite}`)
@@ -276,7 +362,68 @@ class WorkerTask extends ReadyResource {
     /** @type {ChatMessage[]} */
     const messages = await this.room.getMessages()
     messages.sort((a, b) => (a.info?.at ?? 0) - (b.info?.at ?? 0))
-    this._send({ type: 'messages', messages })
+    this.messages = messages
+    this._sendMessages()
+    this.debouncePresence() // member records arrive through the same updates
+  }
+
+  _sendMessages() {
+    if (this.state !== 'room') return
+    const messages = this.messages.map((m) => ({ ...m, delivery: this.delivery.status(m.id) }))
+    this._send({ type: 'messages', messages, queued: this.delivery.queued })
+  }
+
+  _checkDelivery() {
+    if (!this.room || !this.room.opened) return
+    if (this.delivery.update(heldByPeers(this.room.localCore)) > 0) this._sendMessages()
+  }
+
+  // Our member record: name, sticker and the swarm key peers will see us connect with.
+  async _writeMember() {
+    if (!this.room || !this.profile.name) return
+    await this.room.setMember({
+      swarmKey: this.swarm.keyPair.publicKey,
+      name: this.profile.name,
+      sticker: this.profile.sticker,
+      color: this.profile.color
+    })
+  }
+
+  async _sendPresence() {
+    if (this.state !== 'room' || !this.room) return
+    const records = await this.room.getMembers()
+    const myKey = this.room.writerKey
+    /** @type {Member[]} */
+    const members = records.map((/** @type {any} */ r) => {
+      const writerKey = b4a.toString(r.writerKey, 'hex')
+      const swarmKey = b4a.toString(r.swarmKey, 'hex')
+      const you = writerKey === myKey
+      return {
+        writerKey,
+        name: r.name,
+        sticker: r.sticker ?? null,
+        color: r.color ?? null,
+        you,
+        state: you
+          ? this.offline
+            ? 'offline'
+            : this.presence.state
+          : this.presence.stateOf(swarmKey),
+        lastSeen: you ? null : this.presence.lastSeenOf(swarmKey)
+      }
+    })
+    this._send({ type: 'presence', members })
+  }
+
+  /** @param {boolean} [now] write at once instead of coalescing */
+  _persistLocal(now = false) {
+    this.saveLocal(
+      {
+        delivery: this.delivery.toJSON(),
+        lastSeen: Object.fromEntries(this.presence.lastSeen)
+      },
+      { now }
+    )
   }
 }
 

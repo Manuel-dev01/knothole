@@ -31,6 +31,35 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   so fonts are bundled from `@fontsource*` and Vite must not inline them as `data:` URIs.
 - Worker stdout/stderr reach the renderer and are logged to its console by `ui/src/worker.ts`;
   packaged tests read the `Invite: …` line there via `ELECTRON_ENABLE_LOGGING`.
+- **Presence** (`workers/presence.js`): a protomux channel `knothole/presence` on every
+  swarm connection carrying JSON `state` (online/away), `ping` and `pong`. "Online" means
+  _connected to this device_, nothing more. Pings go every 10 s; a ping still unanswered
+  at the next tick destroys the connection (so a silent peer drops in 10–20 s).
+  Connections are matched to people by **member records** in the Autobase view
+  (`writerKey → swarmKey`, name, sticker); apply accepts a `set-member` only when
+  `writerKey` is the appending writer's own key. The swarm key pair comes from
+  `store.createKeyPair('knothole-swarm')`, which is deterministic, so a person's swarm key
+  survives restarts.
+- **Away** is the window being minimised or hidden, reported by `electron/main.js`
+  window events over `window:visible`. Not `document.hidden`: on Windows it was true for
+  background windows that were not minimised (likely Chromium's native occlusion), so
+  every covered window showed Away.
+- **Delivery** (`workers/delivery.js`): a message is Sent once some connected peer's
+  `remoteContiguousLength` of our writer core reaches its `seq` (the value
+  `autobase.append()` resolves to). Time = that moment minus the send time, both on our
+  clock. Records are local only, in `app-storage/local.json` (with last-seen times), not
+  replicated. At boot, records a peer already holds become Sent with time unknown,
+  because the hint may predate this run. A new message's record is written at once
+  (not coalesced), so a quit right after sending keeps it Queued.
+- **Quit**: `kill()` on Windows is TerminateProcess, so the worker's graceful-goodbye
+  never ran. `electron/main.js` now sends the chat worker `{ type: 'quit' }` on
+  `before-quit` and holds the quit until it exits (killing it after `WORKER_QUIT_MS`).
+  `WorkerTask._close()` destroys connections first (peers see us leave at once), and
+  closes the store before `swarm.destroy()`, which unannounces from the DHT and took
+  13.9–15.4 s in three timings on 2026-12-22, so only that step may be cut off.
+- `npm test` runs brittle under **Node** (`brittle-node`; plain `brittle` runs Bare),
+  against `hyperdht/testnet`. `hyperdht` comes in through `hyperswarm`; it is not a
+  declared dependency.
 - Six-arg spawn order (`getWorker()` → worker argv): `updates`, `version`,
   `upgrade`, bundle name (`productName`+ext), storage dir, installed app path.
   Cross-package contract with `hello-pear-worker` — wrong-but-parseable orders fail

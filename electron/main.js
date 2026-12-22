@@ -12,6 +12,7 @@ const { name, productName, version, upgrade } = pkg
 const protocol = name
 const mainWorkerSpecifier = '/workers/main.js' // OTA updater (hello-pear-worker)
 const chatWorkerSpecifier = '/workers/chat.js' // chat room (Autobase + blind pairing)
+const WORKER_QUIT_MS = 5000 // how long a quit waits for the chat worker to close cleanly
 // pear:startWorker spawns only these; the renderer can't name any other file.
 const allowedWorkers = new Set([mainWorkerSpecifier, chatWorkerSpecifier])
 
@@ -130,8 +131,22 @@ function getWorker(specifier) {
   function sendWorkerIPC(data) {
     sendToAll('pear:worker:ipc:' + specifier, data)
   }
-  function onBeforeQuit() {
-    pipe.destroy()
+  let quitAsked = false
+  function onBeforeQuit(evt) {
+    if (specifier !== chatWorkerSpecifier) return pipe.destroy()
+    // The chat worker should close cleanly: drop its connections (so peers see it go
+    // offline at once) and save local state. destroy() would kill it outright, and on
+    // Windows that skips its goodbye handlers. So ask, hold the quit until it exits
+    // (worker.once('exit') below removes this listener), and kill it only if it hangs.
+    evt.preventDefault()
+    if (quitAsked) return
+    quitAsked = true
+    pipe.write(JSON.stringify({ type: 'quit' }))
+    const timer = setTimeout(() => pipe.destroy(), WORKER_QUIT_MS)
+    worker.once('exit', () => {
+      clearTimeout(timer)
+      app.quit()
+    })
   }
   ipcMain.handle('pear:worker:writeIPC:' + specifier, (evt, data) => {
     return pipe.write(data)
@@ -168,6 +183,13 @@ async function createWindow() {
     }
   })
 
+  // Presence "away" follows the window being minimised or hidden. Not document.hidden:
+  // on Windows it was also true for covered, non-minimised windows.
+  const sendVisible = () => {
+    if (!win.isDestroyed()) win.webContents.send('window:visible', windowVisible(win))
+  }
+  for (const evt of ['minimize', 'restore', 'hide', 'show']) win.on(evt, sendVisible)
+
   const devServerUrl = process.env.PEAR_DEV_SERVER_URL
 
   if (devServerUrl) {
@@ -203,6 +225,14 @@ ipcMain.handle('pear:startWorker', (evt, filename) => {
   return true
 })
 ipcMain.handle('clipboard:write', (evt, text) => clipboard.writeText(String(text)))
+ipcMain.handle('window:visible', (evt) => {
+  const win = BrowserWindow.fromWebContents(evt.sender)
+  return win ? windowVisible(win) : true
+})
+
+function windowVisible(win) {
+  return win.isVisible() && !win.isMinimized()
+}
 ipcMain.handle('app:afterUpdate', () => {
   if (isLinux && process.env.APPIMAGE) {
     app.relaunch({

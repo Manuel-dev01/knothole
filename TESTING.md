@@ -1,0 +1,127 @@
+# Testing
+
+What has been tested, how, and what was measured. Every number here comes from a
+recorded run; nothing is estimated. Runs that failed are listed too, with what they
+found.
+
+## Setup
+
+- One Windows 11 laptop. Every copy of the app runs on it with its own `--storage` dir.
+- Peers find each other over the **public** Hyperswarm DHT, not a local one.
+- **"Offline"** in T2–T4 is the app's own Go offline toggle (`swarm.suspend()` /
+  `swarm.resume()`). It drops every connection and stops discovery. It is not a cut
+  network cable; that is T8.
+- **UI runs:** dev builds driven over the Chrome DevTools protocol by a script that
+  clicks and types like a user and reads what is on screen. Timings are from that
+  script, which polls the screen every 50 ms.
+- **Delivery times** on the Sent chips are measured by the app itself on the sender's
+  clock: from pressing send to the moment the app learns a peer holds the message. The
+  app checks every 100 ms while something is queued, so a time can read up to ~100 ms
+  late.
+
+## Automated test
+
+`npm test`: [brittle](https://github.com/holepunchto/brittle) under Node, against a local
+`hyperdht` testnet (`test/chat-room.test.js`).
+
+- **Covers:** create → invite → join → room name replicates → member records (and a
+  forged one is ignored) → message delivered → presence online / away → peer goes
+  offline (last seen kept) → message appended while offline stays queued → reconnect
+  → delivered, with the wait included in its time → delivery records survive a reload
+  → a peer that stops answering pings is dropped.
+- **Result (2026-12-22): 2/2 tests, 17/17 asserts, in each of the 6 runs whose output was
+  recorded.**
+
+| What                                          | Measured in the first 4 runs (testnet, one machine) |
+| --------------------------------------------- | --------------------------------------------------- |
+| Delivery time, both peers online              | 72, 78, 91, 83 ms                                   |
+| Queued message sent after reconnect           | 105–113 ms after `resume()`                         |
+| Its delivery time, including ~1 s offline     | 1133–1149 ms                                        |
+| Silent peer dropped (test pings every 500 ms) | 987–1046 ms                                         |
+
+## Manual test script (PLAN T1–T8)
+
+| #   | Scenario                                     | Expected                                                                   | Status                                         |
+| --- | -------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------- |
+| T1  | A and B online, chat both ways               | All messages arrive; both sides show sent                                  | **Pass**, UI runs 5–8                          |
+| T2  | B toggles offline                            | A shows B offline within a few seconds                                     | **Pass**, UI runs 5–8                          |
+| T3  | While B is offline, A sends 3 messages       | A shows 3 queued; B comes back, gets all 3 in order, and A's flip to sent  | **Pass**, UI runs 5–8                          |
+| T4  | A sends while offline, quits, relaunches     | Still queued after relaunch, then sent once a peer connects                | **Pass**, UI runs 5–8 (failed in run 2, fixed) |
+| T5  | A third peer joins, then quits               | Presence and peer count update for everyone                                | **Pass**, UI runs 5–8                          |
+| T6  | Two machines on different networks           | Connects through hole punching                                             | **Not run yet** (needs a second machine)       |
+| T7  | B minimises its window, then restores it     | A sees B go away, then online                                              | **Pass**, UI runs 5–8 (failed in run 1, fixed) |
+| T8  | B's network cut for 30 s with no clean close | Heartbeat marks B offline within ~20 s; B comes back; queued messages flow | **Not run yet** (needs a second machine)       |
+
+## UI runs (2026-12-22)
+
+Script: user1 makes a room, user2 joins, then T1, T2, T3, T7, T5, T4 in that order. All
+runs start from empty storage.
+
+### Measured, runs 5–8 (final code)
+
+| Measured                                                      | Run 5             | Run 6             | Run 7             | Run 8             |
+| ------------------------------------------------------------- | ----------------- | ----------------- | ----------------- | ----------------- |
+| **T1** first message: on the other screen / its Sent time     | 252 ms / 99 ms    | 224 ms / 134 ms   | 228 ms / 100 ms   | 246 ms / 107 ms   |
+| **T1** next two messages: Sent times                          | 28, 27 ms         | 20, 23 ms         | 33, 20 ms         | 31, 43 ms         |
+| **T2** B clicks Go offline → A shows B Offline                | 67 ms             | 66 ms             | 68 ms             | 71 ms             |
+| **T3** B back online → all 3 on B's screen, in order          | 4.5 s             | 5.7 s             | 3.6 s             | 0.7 s             |
+| **T3** Sent times on A's 3 messages (include the wait)        | 6.6 / 6.4 / 6.3 s | 7.9 / 7.7 / 7.5 s | 5.8 / 5.6 / 5.4 s | 2.9 / 2.7 / 2.5 s |
+| **T7** B minimised → A shows Away; restored → Online          | 3 ms; 3 ms        | 3 ms; 3 ms        | 3 ms; 3 ms        | 3 ms; 2 ms        |
+| **T5** C's window closed → A and B both show C Offline        | 60 ms             | 58 ms             | 72 ms             | 75 ms             |
+| **T5** C joins → A and B both show C Online                   | 22.3 s            | 4 ms              | 6 ms              | 8.7 s             |
+| **T4** A relaunched with 2 queued: still Queued after 3 s     | 2 of 2            | 2 of 2            | 2 of 2            | 2 of 2            |
+| **T4** B launched → A's 2 flip to Sent                        | 7.4 s             | 19.1 s            | 19.5 s            | 8.7 s             |
+| **T4** Sent times on A's 2 messages (include quit + relaunch) | 19.0 / 18.8 s     | 28.9 / 28.8 s     | 30.4 / 30.2 s     | 19.6 / 19.4 s     |
+| Window closed → process exited (each user's last quit)        | 1.9–2.6 s         | 2.0–2.6 s         | 1.5–5.3 s         | 1.2–5.3 s         |
+| Console errors                                                | 0                 | 0                 | 0                 | 0                 |
+
+What each check also confirmed:
+
+- **T2:** A's header reads "Not connected to anyone".
+- **T3:**
+  - all 3 show Queued, and the banner reads "3 messages will send when someone reconnects";
+  - after the flip, the toast "Your queued messages were sent" shows and the banner goes away.
+- **T5:**
+  - while C is in, A's and B's headers name both others ("Connected to user2 and user3");
+  - after C quits, they name only each other.
+  - In run 7, C's own header showed "Connected to 2 people" at first, because the others'
+    member records hadn't reached it yet. The UI falls back to a count.
+- **T4:**
+  - A is not offline after the relaunch (the toggle is not saved). Nobody else is running, so the banner reads "2 messages will send when someone reconnects";
+  - B receives both messages, in order;
+  - the toast shows.
+- **Quit:**
+  - a quit waits up to 5 s for the worker to close cleanly, then kills it;
+  - runs 7 and 8 each had one quit hit that cap (5.3 s);
+  - peers still saw the quitter go offline at once, because connections are closed first.
+
+### Runs that failed
+
+| Run | What failed                                                                     | Cause                                                                                                                                           | Fix                                                                                          |
+| --- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 1   | Setup: both users showed **Away** without being minimised                       | `document.hidden` was true for background windows that weren't minimised (likely Chromium's window occlusion on Windows)                        | Away now comes from the window's own minimise / restore / hide / show events                 |
+| 2   | **T4:** after relaunch the 2 messages had no status at all                      | The quit came ~100 ms after sending; the delivery record was waiting in a 200 ms write buffer, and on Windows the worker was killed, not closed | A new message's record is written at once; quitting now asks the worker to close (see run 3) |
+| 3   | Passed. But C's quit was seen by A and B only **~18 s** after its window closed | Same kill: connections were never closed, so peers noticed only through the heartbeat                                                           | Quit sends the worker a `quit` message and waits for it; the worker closes connections first |
+| 4   | Passed (before the store/swarm close order change)                              | —                                                                                                                                               | —                                                                                            |
+
+## Packaged build (2026-12-22)
+
+`npm run package`, then two copies of `out/Knothole-win32-x64/Knothole.exe`. Packaged
+builds can't be driven over the DevTools protocol, so this checks boot, create, pair
+and quit through the `--create` / `--invite` startup flags and the console log.
+
+| Check                                               | Run p5-pkg1      | Run p5-pkg2       |
+| --------------------------------------------------- | ---------------- | ----------------- |
+| user1 creates a room: invite printed after          | 10.3 s           | 9.0 s             |
+| user2 pairs with that invite                        | 9.7 s, same room | 10.3 s, same room |
+| `MODULE_NOT_FOUND` / unknown flag / uncaught errors | none             | none              |
+| Window closed (WM_CLOSE) → process exited           | 2.9 s, 2.3 s     | 2.8 s, 2.0 s      |
+
+`protomux` is in the packaged `node_modules`; `brittle` (dev only) and `test/` are not.
+
+## Not tested yet
+
+- T6 and T8 (need a second machine on another network).
+- A three-person room where two of them can't hole-punch to each other. Presence would
+  show the unreachable one as offline: "online" means connected to you.
+- Long runs, many messages, or rooms with more than three people.

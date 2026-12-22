@@ -7,15 +7,26 @@ import {
   type FormEvent,
   type ReactNode
 } from 'react'
-import type { ChatMessage, Profile, RoomInfo } from '../../../shared/protocol'
+import type { ChatMessage, Delivery, Member, Profile, RoomInfo } from '../../../shared/protocol'
 import { Cans, Icon, Presence, Sticker, stickerFor } from '../art'
-import { dayLabel, displayName, formatTime, isMine, peopleFrom, type Person } from '../lib'
+import {
+  dayLabel,
+  displayName,
+  formatMs,
+  formatTime,
+  isMine,
+  peopleOf,
+  whenLabel,
+  type Person
+} from '../lib'
 
 export interface RoomProps {
   room: RoomInfo
   roomName: string
   profile: Profile
   messages: ChatMessage[]
+  queued: number
+  members: Member[]
   peers: number
   offline: boolean
   narrow: boolean
@@ -26,15 +37,19 @@ export interface RoomProps {
 }
 
 export function Room(props: RoomProps) {
-  const { room, roomName, profile, messages, peers, offline, narrow } = props
+  const { room, roomName, profile, messages, queued, members, peers, offline, narrow } = props
   const [menuOpen, setMenuOpen] = useState(false)
   const [details, setDetails] = useState(false)
   const [peopleOpen, setPeopleOpen] = useState(false)
   const people = useMemo(
-    () => peopleFrom(messages, room.writerKey, profile.name),
-    [messages, room.writerKey, profile.name]
+    () => peopleOf(members, messages, room.writerKey, profile.name),
+    [members, messages, room.writerKey, profile.name]
   )
-  const othersWrote = people.length > 0
+  const connected = people.filter((p) => p.state === 'online' || p.state === 'away')
+  const me = members.find((m) => m.you)
+  const myState = offline ? 'offline' : (me?.state ?? 'online')
+  const waiting =
+    queued === 1 ? '1 message will send' : queued > 1 ? `${queued} messages will send` : null
 
   let banner = null
   if (offline) {
@@ -42,18 +57,23 @@ export function Room(props: RoomProps) {
       <div className='banner' role='status'>
         <Icon.wifiOff />
         <div>
-          <b>You’re offline.</b> Everyone shows offline because nobody’s connected to you. What you
-          write is kept here and sends when you reconnect.
+          <b>You’re offline.</b> Everyone shows offline because nobody’s connected to you.{' '}
+          {waiting
+            ? `${waiting} when you reconnect.`
+            : 'What you write waits here as Queued and sends when you reconnect.'}
         </div>
       </div>
     )
-  } else if (peers === 0 && othersWrote) {
+  } else if (peers === 0 && (people.length > 0 || queued > 0)) {
     banner = (
       <div className='banner' role='status'>
         <Icon.alone />
         <div>
-          <b>Nobody from this room is connected to you right now.</b> What you write is kept here
-          and sends when someone’s online. You both need to be online at some point.
+          <b>Nobody from this room is connected to you right now.</b>{' '}
+          {waiting
+            ? `${waiting} when someone reconnects.`
+            : 'Messages wait as Queued and send when someone’s online.'}{' '}
+          You both need to be online at some point.
         </div>
       </div>
     )
@@ -72,7 +92,7 @@ export function Room(props: RoomProps) {
             <h1 className='truncate text-lg leading-tight font-extrabold tracking-[-0.03em]'>
               {roomName}
             </h1>
-            <ConnLine offline={offline} peers={peers} />
+            <ConnLine offline={offline} peers={peers} names={connected.map((p) => p.name)} />
           </div>
           <button className='btn btn-ghost !px-3 !py-2' onClick={props.onCopyInvite}>
             <Icon.link />
@@ -127,10 +147,10 @@ export function Room(props: RoomProps) {
         )}
       </div>
 
-      {!narrow && <PeoplePanel profile={profile} people={people} peers={peers} offline={offline} />}
+      {!narrow && <PeoplePanel profile={profile} people={people} myState={myState} />}
       {narrow && peopleOpen && (
         <Drawer side='right' onClose={() => setPeopleOpen(false)}>
-          <PeoplePanel profile={profile} people={people} peers={peers} offline={offline} />
+          <PeoplePanel profile={profile} people={people} myState={myState} />
         </Drawer>
       )}
 
@@ -140,7 +160,7 @@ export function Room(props: RoomProps) {
           invite={room.invite}
           profile={profile}
           people={people}
-          offline={offline}
+          myState={myState}
           onCopy={props.onCopyInvite}
           onClose={() => setDetails(false)}
         />
@@ -149,7 +169,7 @@ export function Room(props: RoomProps) {
   )
 }
 
-function ConnLine({ offline, peers }: { offline: boolean; peers: number }) {
+function ConnLine({ offline, peers, names }: { offline: boolean; peers: number; names: string[] }) {
   if (offline) {
     return (
       <span className='pres'>
@@ -183,7 +203,16 @@ function ConnLine({ offline, peers }: { offline: boolean; peers: number }) {
       <svg viewBox='0 0 34 12' style={{ width: 34, height: 12 }} aria-hidden='true'>
         <path d='M2 6h30' stroke='var(--on)' strokeWidth='2.4' strokeLinecap='round' />
       </svg>
-      Connected to {peers === 1 ? '1 person' : `${peers} people`}
+      Connected to{' '}
+      {names.length === 1
+        ? names[0]
+        : names.length === 2
+          ? `${names[0]} and ${names[1]}`
+          : names.length > 2
+            ? `${names.length} people`
+            : peers === 1
+              ? '1 person'
+              : `${peers} people`}
     </span>
   )
 }
@@ -267,7 +296,10 @@ function MessageList({
       rows.push(
         <div key={m.id} className={'flex max-w-[80%] flex-col items-end self-end' + fresh}>
           <div className='bubble-mine msg-text'>{m.text}</div>
-          <div className='mt-1 text-xs text-tx3'>{time}</div>
+          <div className='mt-1 flex items-center gap-2 text-xs text-tx3'>
+            <span>{time}</span>
+            {m.delivery && <Status delivery={m.delivery} />}
+          </div>
         </div>
       )
     } else {
@@ -420,16 +452,69 @@ function RoomMenu({
   )
 }
 
+function Status({ delivery }: { delivery: Delivery }) {
+  if (delivery.state === 'queued') {
+    return (
+      <span
+        className='status status-q'
+        title='Nobody in the room has this yet. It sends by itself when someone’s connected.'
+      >
+        <Icon.clock />
+        Queued
+      </span>
+    )
+  }
+  return (
+    <span
+      key='sent'
+      className='status status-s'
+      title={
+        delivery.ms === null
+          ? 'Someone in the room has this on their device. Sent doesn’t mean read.'
+          : `Someone in the room had this on their device ${formatMs(delivery.ms)} after you wrote it, counting any time it waited. Sent doesn’t mean read.`
+      }
+    >
+      <Icon.check />
+      {delivery.ms === null ? 'Sent' : formatMs(delivery.ms)}
+    </span>
+  )
+}
+
+/** Presence as a badge; for people without a member record, when they last wrote. */
+function PersonStatus({ p }: { p: Person }) {
+  if (p.state === 'online') return <Presence kind='on' />
+  if (p.state === 'away') return <Presence kind='away' />
+  if (p.state === 'offline') {
+    // "seen …" on its own line: the people panel is narrow, and the badge doesn't wrap.
+    return (
+      <>
+        <Presence kind='off' />
+        {p.lastSeen && (
+          <span className='block text-meta font-normal text-tx3'>seen {whenLabel(p.lastSeen)}</span>
+        )}
+      </>
+    )
+  }
+  return (
+    <span className='text-meta font-normal text-tx3'>
+      {p.lastAt ? `last wrote ${whenLabel(p.lastAt)}` : ''}
+    </span>
+  )
+}
+
+function MyStatus({ state }: { state: 'online' | 'away' | 'offline' }) {
+  if (state === 'offline') return <Presence kind='off' label='No connection' />
+  return <Presence kind={state === 'away' ? 'away' : 'on'} />
+}
+
 function PeoplePanel({
   profile,
   people,
-  peers,
-  offline
+  myState
 }: {
   profile: Profile
   people: Person[]
-  peers: number
-  offline: boolean
+  myState: 'online' | 'away' | 'offline'
 }) {
   const me = stickerFor(profile.name ?? '', profile.sticker, profile.color)
   return (
@@ -443,29 +528,28 @@ function PeoplePanel({
         <div className='min-w-0 text-sm leading-tight font-semibold'>
           <span className='block truncate'>{profile.name} (you)</span>
           <small className='mt-[3px] block'>
-            {offline ? <Presence kind='off' label='No connection' /> : <Presence kind='on' />}
+            <MyStatus state={myState} />
           </small>
         </div>
       </div>
       {people.map((p) => (
         <div key={p.key} className='flex items-center gap-2.5 rounded-[10px] px-1.5 py-[7px]'>
-          <Sticker sticker={p.sticker} color={p.color} />
+          <span className={p.state === 'offline' ? 'opacity-55' : ''}>
+            <Sticker sticker={p.sticker} color={p.color} />
+          </span>
           <div className='min-w-0 text-sm leading-tight font-semibold'>
             <span className='block truncate'>{p.name}</span>
-            <small className='mt-[3px] block text-meta font-normal text-tx3'>
-              last wrote {formatTime(p.lastAt) || 'earlier'}
-              {p.lastAt && dayLabel(p.lastAt) !== 'Today'
-                ? `, ${dayLabel(p.lastAt).toLowerCase()}`
-                : ''}
+            <small className='mt-[3px] block'>
+              <PersonStatus p={p} />
             </small>
           </div>
         </div>
       ))}
       <p className='mx-1.5 mt-3 font-hand text-[17px] leading-[1.1] font-semibold text-tx3'>
-        {offline
+        {myState === 'offline'
           ? 'they’re fine, you’re just not connected'
           : people.length
-            ? `connected to you right now: ${peers}`
+            ? 'online = connected to you'
             : 'send the invite to fill this up'}
       </p>
     </aside>
@@ -504,7 +588,7 @@ function RoomDetails({
   invite,
   profile,
   people,
-  offline,
+  myState,
   onCopy,
   onClose
 }: {
@@ -512,7 +596,7 @@ function RoomDetails({
   invite: string
   profile: Profile
   people: Person[]
-  offline: boolean
+  myState: 'online' | 'away' | 'offline'
   onCopy: () => void
   onClose: () => void
 }) {
@@ -543,14 +627,19 @@ function RoomDetails({
           <div className='text-sm font-semibold'>
             {profile.name} (you)
             <small className='block'>
-              {offline ? <Presence kind='off' label='No connection' /> : <Presence kind='on' />}
+              <MyStatus state={myState} />
             </small>
           </div>
         </div>
         {people.map((p) => (
           <div key={p.key} className='flex items-center gap-2.5 py-1.5'>
             <Sticker sticker={p.sticker} color={p.color} size={28} />
-            <div className='text-sm font-semibold'>{p.name}</div>
+            <div className='text-sm font-semibold'>
+              {p.name}
+              <small className='block'>
+                <PersonStatus p={p} />
+              </small>
+            </div>
           </div>
         ))}
         <h3 className='section-label mt-[18px] mb-1.5'>Invite</h3>

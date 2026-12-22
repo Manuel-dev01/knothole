@@ -12,8 +12,9 @@ class Router {
     this._handler1 = null
     this._handler2 = null
     this._handler3 = null
+    this._handler4 = null
 
-    this._missing = 4
+    this._missing = 5
   }
 
   add(name, handler) {
@@ -30,6 +31,9 @@ class Router {
       case '@knothole/set-room-info':
         this._handler3 = handler
         break
+      case '@knothole/set-member':
+        this._handler4 = handler
+        break
       default:
         throw DispatchError.NONEXISTENT_ROUTE(name)
     }
@@ -41,6 +45,7 @@ class Router {
     assert(this._handler1 !== null, 'Missing handler for "@knothole/add-invite"')
     assert(this._handler2 !== null, 'Missing handler for "@knothole/add-message"')
     assert(this._handler3 !== null, 'Missing handler for "@knothole/set-room-info"')
+    assert(this._handler4 !== null, 'Missing handler for "@knothole/set-member"')
   }
 
   async dispatch(message, context) {
@@ -61,6 +66,8 @@ class Router {
         return this._handler2(op.value, context)
       case 3:
         return this._handler3(op.value, context)
+      case 4:
+        return this._handler4(op.value, context)
       default:
         throw DispatchError.HANDLER_NOT_FOUND_BY_ID(op.id)
     }
@@ -118,6 +125,12 @@ const route3 = {
   enc: getEncoding('@knothole/room-info')
 }
 
+const route4 = {
+  name: '@knothole/set-member',
+  id: 4,
+  enc: getEncoding('@knothole/member')
+}
+
 function getRouteByName(name) {
   switch (name) {
     case '@knothole/add-writer':
@@ -128,6 +141,8 @@ function getRouteByName(name) {
       return route2
     case '@knothole/set-room-info':
       return route3
+    case '@knothole/set-member':
+      return route4
     default:
       throw DispatchError.ROUTE_NOT_FOUND_BY_NAME(name)
   }
@@ -143,6 +158,8 @@ function getRouteById(id) {
       return route2
     case 3:
       return route3
+    case 4:
+      return route4
     default:
       throw DispatchError.HANDLER_NOT_FOUND_BY_ID(id)
   }

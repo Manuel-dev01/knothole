@@ -107,6 +107,21 @@ export const Icon = {
       </>,
       { strokeWidth: 1.9, strokeLinecap: 'round' }
     ),
+  clock: () =>
+    svg(
+      '0 0 12 12',
+      <>
+        <circle cx='6' cy='6' r='4.6' />
+        <path d='M6 3.6V6l1.6 1.1' strokeLinecap='round' />
+      </>,
+      { strokeWidth: 1.6 }
+    ),
+  check: () =>
+    svg('0 0 12 12', <path d='M2.3 6.3l2.4 2.4 5-5.3' />, {
+      strokeWidth: 1.9,
+      strokeLinecap: 'round',
+      strokeLinejoin: 'round'
+    }),
   update: () =>
     svg('0 0 16 16', <path d='M13 8a5 5 0 11-1.5-3.6M13 2.5v3h-3' />, {
       strokeWidth: 1.9,

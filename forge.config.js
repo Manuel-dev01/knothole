@@ -27,9 +27,15 @@ function getWindowsKitVersion() {
 
 let packagerConfig = {
   icon: 'build/icon',
-  // UI sources and build config stay out of the app; renderer/dist is what ships.
+  // UI sources, tests and build config stay out of the app; renderer/dist is what ships.
   // (Added to packager's default ignores; devDependencies are pruned separately.)
-  ignore: [/^\/ui(\/|$)/, /^\/shared(\/|$)/, /^\/vite\.config\.mjs$/, /^\/tsconfig(\.\w+)?\.json$/],
+  ignore: [
+    /^\/ui(\/|$)/,
+    /^\/shared(\/|$)/,
+    /^\/test(\/|$)/,
+    /^\/vite\.config\.mjs$/,
+    /^\/tsconfig(\.\w+)?\.json$/
+  ],
   protocols: [{ name: appName, schemes: [pkg.name] }],
   derefSymlinks: true,
   extendInfo: {

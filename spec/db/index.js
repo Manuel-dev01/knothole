@@ -4,7 +4,7 @@
 const { IndexEncoder, c, b4a } = require('hyperdb/runtime')
 const { version, getEncoding, setVersion } = require('./messages.js')
 
-const versions = { schema: version, db: 2 }
+const versions = { schema: version, db: 3 }
 
 // '@knothole/invites' collection key
 const collection0_key = new IndexEncoder([IndexEncoder.BUFFER], { prefix: 0 })
@@ -201,7 +201,72 @@ const collection2 = {
   decodedVersion: 0
 }
 
-const collections = [collection0, collection1, collection2]
+// '@knothole/members' collection key
+const collection3_key = new IndexEncoder([IndexEncoder.BUFFER], { prefix: 3 })
+
+function collection3_indexify(record) {
+  const a = record.writerKey
+  return a === undefined ? [] : [a]
+}
+
+// '@knothole/members' value encoding
+const collection3_enc = getEncoding('@knothole/member/hyperdb#3')
+
+// '@knothole/members' reconstruction function
+function collection3_reconstruct(schemaVersion, keyBuf, valueBuf) {
+  const key = collection3_key.decode(keyBuf)
+  setVersion(schemaVersion)
+  const state = { start: 0, end: valueBuf.byteLength, buffer: valueBuf }
+  const type = c.uint.decode(state)
+  if (type !== 0) throw new Error('Unknown collection type: ' + type)
+  collection3.decodedVersion = c.uint.decode(state)
+  const record = collection3_enc.decode(state)
+  record.writerKey = key[0]
+  return record
+}
+// '@knothole/members' key reconstruction function
+function collection3_reconstruct_key(keyBuf) {
+  const key = collection3_key.decode(keyBuf)
+  return {
+    writerKey: key[0]
+  }
+}
+
+// '@knothole/members'
+const collection3 = {
+  name: '@knothole/members',
+  id: 3,
+  version: 3,
+  encodeKey(record) {
+    const key = [record.writerKey]
+    return collection3_key.encode(key)
+  },
+  encodeKeyRange({ gt, lt, gte, lte } = {}) {
+    return collection3_key.encodeRange({
+      gt: gt ? collection3_indexify(gt) : null,
+      lt: lt ? collection3_indexify(lt) : null,
+      gte: gte ? collection3_indexify(gte) : null,
+      lte: lte ? collection3_indexify(lte) : null
+    })
+  },
+  encodeValue(schemaVersion, collectionVersion, record) {
+    setVersion(schemaVersion)
+    const state = { start: 0, end: 2, buffer: null }
+    collection3_enc.preencode(state, record)
+    state.buffer = b4a.allocUnsafe(state.end)
+    state.buffer[state.start++] = 0
+    state.buffer[state.start++] = collectionVersion
+    collection3_enc.encode(state, record)
+    return state.buffer
+  },
+  trigger: null,
+  reconstruct: collection3_reconstruct,
+  reconstructKey: collection3_reconstruct_key,
+  indexes: [],
+  decodedVersion: 0
+}
+
+const collections = [collection0, collection1, collection2, collection3]
 
 const indexes = []
 
@@ -215,6 +280,8 @@ function resolveCollection(name) {
       return collection1
     case '@knothole/room-info':
       return collection2
+    case '@knothole/members':
+      return collection3
     default:
       return null
   }

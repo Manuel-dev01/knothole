@@ -27,7 +27,8 @@
     "postinstall:mac": "npm run postinstall:all && npm run install:macos-alias && npm run install:fs-xattr",
     "install:electron": "node node_modules/electron/install.js",
     "install:macos-alias": "cd node_modules/macos-alias && node-gyp rebuild",
-    "install:fs-xattr": "cd node_modules/fs-xattr && node-gyp rebuild"
+    "install:fs-xattr": "cd node_modules/fs-xattr && node-gyp rebuild",
+    "test": "brittle-node test/*.test.js"
   },
   "dependencies": {
     "autobase": "^7.28.2",
@@ -47,6 +48,7 @@
     "paparam": "^1.10.0",
     "pear-mobile": "^4.3.0",
     "pear-runtime": "^1.3.1",
+    "protomux": "^3.13.1",
     "ready-resource": "^1.2.0",
     "which-runtime": "^1.4.0",
     "z32": "^1.1.0"
@@ -64,6 +66,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "app-builder-lib": "^26.8.1",
+    "brittle": "^4.6.1",
     "electron": "^42.0.1",
     "electron-forge-plugin-prune-prebuilds": "^2.0.0",
     "electron-forge-plugin-universal-prebuilds": "^2.0.0",

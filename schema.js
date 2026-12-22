@@ -37,6 +37,18 @@ schema.register({
     { name: 'name', type: 'string', required: true }
   ]
 })
+// A member's profile and swarm key. writerKey must equal the Autobase writer that
+// appended it (checked in apply), so nobody can write another member's record.
+schema.register({
+  name: 'member',
+  fields: [
+    { name: 'writerKey', type: 'buffer', required: true },
+    { name: 'swarmKey', type: 'buffer', required: true },
+    { name: 'name', type: 'string', required: true },
+    { name: 'sticker', type: 'string' },
+    { name: 'color', type: 'string' }
+  ]
+})
 Hyperschema.toDisk(hyperSchema)
 
 const hyperdb = HyperdbBuilder.from(SCHEMA_DIR, DB_DIR)
@@ -56,6 +68,11 @@ db.collections.register({
   schema: '@knothole/room-info',
   key: ['id']
 })
+db.collections.register({
+  name: 'members',
+  schema: '@knothole/member',
+  key: ['writerKey']
+})
 HyperdbBuilder.toDisk(hyperdb)
 
 const hyperdispatch = Hyperdispatch.from(SCHEMA_DIR, DISPATCH_DIR, { offset: 0 })
@@ -64,4 +81,5 @@ dispatch.register({ name: 'add-writer', requestType: '@knothole/writer' })
 dispatch.register({ name: 'add-invite', requestType: '@knothole/invite' })
 dispatch.register({ name: 'add-message', requestType: '@knothole/message' })
 dispatch.register({ name: 'set-room-info', requestType: '@knothole/room-info' })
+dispatch.register({ name: 'set-member', requestType: '@knothole/member' })
 Hyperdispatch.toDisk(hyperdispatch)

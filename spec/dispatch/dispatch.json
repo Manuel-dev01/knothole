@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "offset": 0,
   "schema": [
     {
@@ -25,6 +25,12 @@
       "name": "@knothole/set-room-info",
       "requestType": "@knothole/room-info",
       "version": 2
+    },
+    {
+      "id": 4,
+      "name": "@knothole/set-member",
+      "requestType": "@knothole/member",
+      "version": 3
     }
   ]
 }

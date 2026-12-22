@@ -19,7 +19,7 @@ class ChatRoom extends ReadyResource {
 
     this.pairing = new BlindPairing(swarm)
 
-    /** @type {{ add(name: string, handler: (data: any, context: { view: any, base: any }) => Promise<void>): void, dispatch(value: any, context: { view: any, base: any }): Promise<void> }} */
+    /** @type {{ add(name: string, handler: (data: any, context: { view: any, base: any, node: any }) => Promise<void>): void, dispatch(value: any, context: { view: any, base: any, node: any }): Promise<void> }} */
     this.router = new ChatDispatch.Router()
     this._setupRouter()
 
@@ -142,7 +142,7 @@ class ChatRoom extends ReadyResource {
 
   async _applyBase(nodes, view, base) {
     for (const node of nodes) {
-      await this.router.dispatch(node.value, { view, base })
+      await this.router.dispatch(node.value, { view, base, node })
     }
     await view.flush()
   }
@@ -159,6 +159,11 @@ class ChatRoom extends ReadyResource {
     })
     this.router.add('@knothole/set-room-info', async (data, context) => {
       await context.view.insert('@knothole/room-info', data)
+    })
+    this.router.add('@knothole/set-member', async (data, context) => {
+      // Only a writer may describe itself: drop records naming another writer.
+      if (!b4a.equals(data.writerKey, context.node.from.key)) return
+      await context.view.insert('@knothole/members', data)
     })
   }
 
@@ -189,6 +194,39 @@ class ChatRoom extends ReadyResource {
     await this.base.update()
   }
 
+  /** This device's Autobase writer core; peers holding its blocks is what "sent" means. */
+  get localCore() {
+    return this.base.local
+  }
+
+  async getMembers() {
+    return await this.view.find('@knothole/members', {}).toArray()
+  }
+
+  /** @param {{ swarmKey: Uint8Array, name: string, sticker: string | null, color: string | null }} member */
+  async setMember({ swarmKey, name, sticker, color }) {
+    const writerKey = this.base.local.key
+    const existing = await this.view.get('@knothole/members', { writerKey })
+    if (
+      existing &&
+      b4a.equals(existing.swarmKey, swarmKey) &&
+      existing.name === name &&
+      (existing.sticker ?? null) === sticker &&
+      (existing.color ?? null) === color
+    ) {
+      return
+    }
+    await this.base.append(
+      ChatDispatch.encode('@knothole/set-member', {
+        writerKey,
+        swarmKey,
+        name,
+        sticker: sticker ?? undefined,
+        color: color ?? undefined
+      })
+    )
+  }
+
   async getRoomName() {
     // get() is an exact-key lookup; find()/findOne() take a range and ignore { id }.
     const info = await this.view.get('@knothole/room-info', { id: 0 })
@@ -209,9 +247,17 @@ class ChatRoom extends ReadyResource {
     return await this.view.find('@knothole/messages', { reverse, limit }).toArray()
   }
 
+  /**
+   * Appends to this device's local core, which works with no peers at all: that is the queue.
+   * @returns {Promise<{ id: string, seq: number }>} seq = local core length after the append,
+   *   so the message is held by a peer once its contiguous length reaches seq.
+   */
   async addMessage(text, info) {
     const id = Math.random().toString(16).slice(2)
-    await this.base.append(ChatDispatch.encode('@knothole/add-message', { id, text, info }))
+    const seq = await this.base.append(
+      ChatDispatch.encode('@knothole/add-message', { id, text, info })
+    )
+    return { id, seq }
   }
 }
 

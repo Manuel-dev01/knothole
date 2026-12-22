@@ -16,6 +16,8 @@
     "workers/chat.js",
     "workers/chat-room.js",
     "workers/worker-task.js",
+    "workers/presence.js",
+    "workers/delivery.js",
     "shared/protocol.ts",
     "shared/bare.d.ts"
   ]

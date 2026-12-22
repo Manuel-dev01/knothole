@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "offset": 0,
   "schema": [
     {
@@ -39,6 +39,19 @@
       "schema": "@knothole/room-info",
       "derived": false,
       "key": ["id"],
+      "trigger": null
+    },
+    {
+      "name": "members",
+      "namespace": "knothole",
+      "id": 3,
+      "type": 1,
+      "version": 3,
+      "versionField": null,
+      "indexes": [],
+      "schema": "@knothole/member",
+      "derived": false,
+      "key": ["writerKey"],
       "trigger": null
     }
   ]

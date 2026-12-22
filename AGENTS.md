@@ -22,6 +22,7 @@ npm run dev:ui                       # Vite dev server for ui/ (then PEAR_DEV_SE
 npm run build:ui                     # ui/ → renderer/dist (start/package/make also run it via forge's generateAssets hook)
 npm run lint                         # prettier --check . && lunte && typecheck  (= CI)
 npm run typecheck                    # tsc: UI (tsconfig.json) + // @ts-check chat worker (tsconfig.worker.json)
+npm test                             # brittle, under Node, against a local hyperdht testnet (test/)
 npm run format                       # prettier --write . && lunte --fix
 npm run package                      # → out/Knothole-<platform>-<arch>/
 npm run make                         # → installers in out/make/
@@ -46,6 +47,13 @@ well-formed key committed.
   entry (hypercore and hyperswarm ship the same map). Dev silently resolves a hoisted
   npm shim, the packaged app prunes it — the worker then dies at boot with
   `MODULE_NOT_FOUND` and the UI shows nothing but a dead backend
+- Chat worker quit: `electron/main.js` sends `{ type: 'quit' }` and waits `WORKER_QUIT_MS`
+  ↔ `workers/chat.js` runs its goodbye handlers on it. Without it, Windows kills the
+  worker outright (no goodbye: peers see it leave only at their next heartbeat, and
+  unsaved `local.json` changes are lost)
+- Presence wire format: protomux protocol `knothole/presence` + its JSON messages
+  (`workers/presence.js`) are spoken between installed copies — changing them breaks
+  presence with peers on older versions
 - `productName` ↔ `AppxManifest.xml` Identity ↔ CI artifact names ↔ storage dirs
 - `AppxManifest.xml` Publisher CN ↔ Windows signing cert (stable across builds)
 - `pear.json#multisig`: **any edit = different production key**

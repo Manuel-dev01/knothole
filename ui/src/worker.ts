@@ -3,6 +3,7 @@
 import { useEffect, useReducer, useCallback } from 'react'
 import type {
   ChatMessage,
+  Member,
   Profile,
   RoomInfo,
   WorkerCommand,
@@ -20,6 +21,10 @@ export interface ChatState {
   error: string | null
   offline: boolean
   messages: ChatMessage[]
+  /** Messages from this device that no peer holds yet. */
+  queued: number
+  /** Member records with this device's view of their presence. */
+  members: Member[]
   peers: number
   /** The worker process exited; nothing restarts it. */
   crashed: boolean
@@ -40,6 +45,8 @@ const initial: ChatState = {
   error: null,
   offline: false,
   messages: [],
+  queued: 0,
+  members: [],
   peers: 0,
   crashed: false,
   updateReady: false
@@ -63,10 +70,12 @@ function reducer(s: ChatState, a: Action): ChatState {
           room: e.room,
           error: e.error,
           offline: e.offline,
-          messages: e.state === 'room' ? s.messages : []
+          messages: e.state === 'room' ? s.messages : [],
+          members: e.state === 'room' ? s.members : []
         }
       }
-      if (e.type === 'messages') return { ...s, messages: e.messages }
+      if (e.type === 'messages') return { ...s, messages: e.messages, queued: e.queued ?? 0 }
+      if (e.type === 'presence') return { ...s, members: e.members }
       if (e.type === 'peers') return { ...s, peers: Math.max(0, e.count) }
       return s
     }
@@ -103,10 +112,21 @@ export function useWorker() {
       )
     ]
 
+    // "Away" = this window is minimised or hidden. The main process reports it; not
+    // document.hidden, which on Windows was also true for covered, non-minimised windows.
+    const onVisible = (visible: boolean) => send({ type: 'set-visibility', visible })
+    offs.push(bridge.onWindowVisible(onVisible))
+    const onVisibility = () => {
+      bridge.windowVisible().then(onVisible, (err) => console.error('window state:', err))
+    }
+
     bridge.startWorker(UPDATER_WORKER).catch((err) => console.error('updater:', err))
     bridge
       .startWorker(CHAT_WORKER)
-      .then(() => send({ type: 'get-state' }))
+      .then(() => {
+        send({ type: 'get-state' })
+        onVisibility()
+      })
       .catch((err) => {
         console.error('chat worker:', err)
         dispatch({ type: 'crashed' })

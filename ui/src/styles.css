@@ -609,6 +609,37 @@
   }
 }
 
+/* Message delivery status: icon + word, never colour alone. */
+.status {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+.status svg {
+  width: 12px;
+  height: 12px;
+}
+.status-q {
+  color: var(--q);
+}
+.status-s {
+  color: var(--on);
+  animation: status-in 0.35s ease-out;
+}
+@keyframes status-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-s {
+    animation: none;
+  }
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;

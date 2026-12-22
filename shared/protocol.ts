@@ -37,10 +37,37 @@ export interface MessageInfo {
   writer?: string
 }
 
+/**
+ * Only for messages this device wrote. `queued`: no peer holds it yet. `sent`: at least one
+ * peer's device holds it (not "read"). `ms` = from writing it to learning a peer holds it,
+ * on this device's clock, including any time spent waiting offline; null if unknown.
+ */
+export interface Delivery {
+  state: 'queued' | 'sent'
+  ms: number | null
+}
+
 export interface ChatMessage {
   id: string
   text: string
   info: MessageInfo | null
+  delivery?: Delivery | null
+}
+
+export type PresenceState = 'online' | 'away' | 'offline'
+
+/** A room member, from their replicated member record plus this device's view of them. */
+export interface Member {
+  /** Hex Autobase writer key; matches MessageInfo.writer. */
+  writerKey: string
+  name: string
+  sticker: string | null
+  color: string | null
+  you: boolean
+  /** "online"/"away" only while directly connected to this device. */
+  state: PresenceState
+  /** When this device last stopped being connected to them (ms), if ever. */
+  lastSeen: number | null
 }
 
 // ---- worker → UI ---------------------------------------------------------------
@@ -60,6 +87,13 @@ export interface MessagesEvent {
   type: 'messages'
   /** Oldest first, sorted by the sender's `info.at`. */
   messages: ChatMessage[]
+  /** Messages from this device that no peer holds yet. */
+  queued: number
+}
+
+export interface PresenceEvent {
+  type: 'presence'
+  members: Member[]
 }
 
 export interface PeersEvent {
@@ -68,7 +102,7 @@ export interface PeersEvent {
   count: number
 }
 
-export type WorkerEvent = StateEvent | MessagesEvent | PeersEvent
+export type WorkerEvent = StateEvent | MessagesEvent | PeersEvent | PresenceEvent
 
 // ---- UI → worker ---------------------------------------------------------------
 
@@ -82,8 +116,12 @@ export type WorkerCommand =
   /** While joining: stop waiting and go back to the lobby. */
   | { type: 'cancel-join' }
   | { type: 'add-message'; text: string }
+  /** The window was shown/restored (true) or hidden/minimised (false): online vs away. */
+  | { type: 'set-visibility'; visible: boolean }
   /** Test/demo toggle: suspend or resume the swarm. */
   | { type: 'set-offline'; offline: boolean }
+  /** Sent by electron/main.js (not the UI) when the app quits: close cleanly, then exit. */
+  | { type: 'quit' }
 
 export const STICKERS: readonly StickerId[] = [
   'star',

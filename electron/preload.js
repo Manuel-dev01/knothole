@@ -10,6 +10,12 @@ contextBridge.exposeInMainWorld('bridge', {
     return ipcRenderer.sendSync('pkg')
   },
   writeClipboard: (text) => ipcRenderer.invoke('clipboard:write', text),
+  windowVisible: () => ipcRenderer.invoke('window:visible'),
+  onWindowVisible: (listener) => {
+    const wrap = (evt, visible) => listener(!!visible)
+    ipcRenderer.on('window:visible', wrap)
+    return () => ipcRenderer.removeListener('window:visible', wrap)
+  },
   applyUpdate: () => ipcRenderer.invoke('pear:applyUpdate'),
   appAfterUpdate: () => ipcRenderer.invoke('app:afterUpdate'),
   startWorker: (specifier) => ipcRenderer.invoke('pear:startWorker', specifier),

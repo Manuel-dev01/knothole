@@ -45,6 +45,16 @@ export function App() {
     prevState.current = chat.state
   }, [chat.state, roomName, showToast])
 
+  // The other moment worth announcing: the queue emptied because a peer got the messages.
+  const prevQueued = useRef(chat.queued)
+  useEffect(() => {
+    const before = prevQueued.current
+    prevQueued.current = chat.queued
+    if (before > 0 && chat.queued === 0 && chat.state === 'room') {
+      showToast(before === 1 ? 'Your queued message was sent' : 'Your queued messages were sent')
+    }
+  }, [chat.queued, chat.state, showToast])
+
   useEffect(() => {
     document.title = roomName ? `${roomName} · knothole` : 'knothole'
   }, [roomName])
@@ -187,6 +197,8 @@ export function App() {
         roomName={roomName}
         profile={chat.profile}
         messages={chat.messages}
+        queued={chat.queued}
+        members={chat.members}
         peers={chat.peers}
         offline={chat.offline}
         narrow={narrow}

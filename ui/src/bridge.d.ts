@@ -13,6 +13,9 @@ interface PackageJson {
 interface Bridge {
   pkg(): PackageJson
   writeClipboard(text: string): Promise<void>
+  /** False while the window is minimised or hidden (not merely covered by another window). */
+  windowVisible(): Promise<boolean>
+  onWindowVisible(listener: (visible: boolean) => void): Unsubscribe
   applyUpdate(): Promise<void>
   appAfterUpdate(): Promise<void>
   startWorker(specifier: string): Promise<boolean>

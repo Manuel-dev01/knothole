@@ -14,3 +14,8 @@ declare const console: {
 
 declare function require(id: string): any
 declare const module: { exports: any }
+
+declare function setInterval(fn: () => void, ms: number): any
+declare function clearInterval(timer: any): void
+declare function setTimeout(fn: () => void, ms: number): any
+declare function clearTimeout(timer: any): void

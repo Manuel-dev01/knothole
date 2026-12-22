@@ -19,6 +19,7 @@ found.
   - [Rebuilt with the provision link (2026-12-22)](#rebuilt-with-the-provision-link-2026-12-22)
 - [Over-the-air update, 1.0.1 → 1.0.2 (2026-12-22, one machine)](#over-the-air-update-101--102-2026-12-22-one-machine)
 - ["Update ready, restart" reopens the app on Windows (2026-12-22, one machine)](#update-ready-restart-reopens-the-app-on-windows-2026-12-22-one-machine)
+- [Over-the-air update, 1.0.4 → 1.0.6 (2026-12-22, one machine)](#over-the-air-update-104--106-2026-12-22-one-machine)
 - [Blank window on the first launch of a new build (2026-12-22, cause found)](#blank-window-on-the-first-launch-of-a-new-build-2026-12-22-cause-found)
 - [Not tested yet](#not-tested-yet)
 
@@ -300,6 +301,30 @@ start that the click triggers.
 closed without reopening (the run from the published 1.0.3 build). A non-detached child
 starts but is killed when the app exits. `cmd /c start` gives PowerShell its own
 console (minimised, then hidden by `-WindowStyle Hidden`).
+
+## Over-the-air update, 1.0.4 → 1.0.6 (2026-12-22, one machine)
+
+1.0.6 MSIX built and signed (102 s, 185.8 MB, signature valid, same `CN=Knothole`
+certificate), `pear build`, then `pear stage` (5 s) and `pear provision` (15 s), each after
+a dry run. Seeded from this laptop after `pear sidecar shutdown`; a DHT lookup found the
+seed (1 announcer, 3 relays). The installed 1.0.4 was opened from the Start menu.
+
+| Step                                          | Result                                                                |
+| --------------------------------------------- | --------------------------------------------------------------------- |
+| Launch → window                               | 4.3 s                                                                 |
+| Launch → `pear-runtime` store starts growing  | 16.6 s                                                                |
+| Launch → download settled                     | by 26.8 s (+319 MB in the store)                                      |
+| "Update ready, restart" clicked               | by the user                                                           |
+| Click → Windows deployment of 1.0.6 finished  | 11.5 s; registration deferred because 1.0.4 was still running         |
+| Next launch → `Get-AppxPackage` shows 1.0.6.0 | 2.5 s; window at 4.8 s, running from the 1.0.6 install folder         |
+| After the update                              | title-bar icon is the Knothole logo; no crash events in the event log |
+
+1.0.4's button closes the app without reopening it (the reopen fix shipped after 1.0.4),
+so the new version started at the next launch.
+
+**Seen during this run:** at the default window size (1000×640) the bottom of the
+sidebar doesn't fit. "Join with an invite" is cut off, and the profile row and the
+"Update ready, restart" button below it are hidden until the window is made taller.
 
 ## Blank window on the first launch of a new build (2026-12-22, cause found)
 

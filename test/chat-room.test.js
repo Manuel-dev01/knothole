@@ -173,3 +173,30 @@ test('heartbeat drops a connection whose pongs stop', async (t) => {
   const ms = await until(() => a.presence.heartbeatDrops > 0, 10000, 'heartbeat drop')
   t.pass(`A dropped the silent connection after ${ms} ms (ping every 500 ms in this test)`)
 })
+
+test('history past 100 messages comes back whole, oldest first', async (t) => {
+  const testnet = await createTestnet(3, { teardown: t.teardown })
+  const a = await peer(t, testnet, 'h')
+  const room = new ChatRoom(a.store, a.swarm, null)
+  t.teardown(() => room.close(), { order: 0 })
+  await room.ready()
+
+  // Appended in shuffled time order, so neither append order nor the random ids match time.
+  const base = Date.now()
+  const times = Array.from({ length: 130 }, (_, i) => base + i * 1000)
+  for (let i = times.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[times[i], times[j]] = [times[j], times[i]]
+  }
+  for (const at of times) await room.addMessage(String(at), { name: 'A', at })
+  await room.base.update()
+
+  const messages = await room.getMessages()
+  t.is(messages.length, 130, 'all 130 messages loaded')
+  const ats = messages.map((m) => m.info.at)
+  t.ok(
+    ats.every((at, i) => i === 0 || ats[i - 1] <= at),
+    'oldest first'
+  )
+  t.is(ats[ats.length - 1], base + 129 * 1000, 'the newest message is last')
+})

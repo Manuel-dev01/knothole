@@ -373,7 +373,6 @@ class WorkerTask extends ReadyResource {
     }
     /** @type {ChatMessage[]} */
     const messages = await this.room.getMessages()
-    messages.sort((a, b) => (a.info?.at ?? 0) - (b.info?.at ?? 0))
     this.messages = messages
     this._sendMessages()
     this.debouncePresence() // member records arrive through the same updates

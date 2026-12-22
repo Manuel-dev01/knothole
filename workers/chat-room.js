@@ -243,8 +243,15 @@ class ChatRoom extends ReadyResource {
     )
   }
 
-  async getMessages({ reverse = true, limit = 100 } = {}) {
-    return await this.view.find('@knothole/messages', { reverse, limit }).toArray()
+  /**
+   * The whole history, oldest first by the sender's clock (`info.at`). The collection is
+   * keyed by a random id, so a `limit` here would pick an arbitrary subset, not the newest.
+   */
+  async getMessages() {
+    const messages = await this.view.find('@knothole/messages').toArray()
+    return messages.sort(
+      (a, b) => (a.info?.at ?? 0) - (b.info?.at ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+    )
   }
 
   /**

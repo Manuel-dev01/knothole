@@ -28,9 +28,17 @@ found.
   forged one is ignored) → message delivered → presence online / away → peer goes
   offline (last seen kept) → message appended while offline stays queued → reconnect
   → delivered, with the wait included in its time → delivery records survive a reload
-  → a peer that stops answering pings is dropped.
+  → a peer that stops answering pings is dropped → a room with 130 messages, appended in
+  shuffled time order, loads all 130, oldest first.
 - **Result (2026-12-22): 2/2 tests, 17/17 asserts, in each of the 6 runs whose output was
-  recorded.**
+  recorded.** After the history test was added: 3/3 tests, 20/20 asserts in 3 runs. Until
+  then only 100 messages were loaded, picked by their random id, so past 100 the newest
+  could be missing: run alone against the old code, the history test got 100 of the 130.
+- **One flaky run:** in a full run with the old `chat-room.js`, the heartbeat test timed
+  out waiting for the drop and the suite stopped there. The heartbeat code wasn't
+  changed, and the next 2 full runs passed (drop after 1053 and 992 ms). Cause not found.
+- **Packaged build with that change** (`npm run package`, 36 s): boots, creates a room
+  (invite after 7.7 s), both Bare workers running, no errors; closed in 2.2 s.
 
 | What                                          | Measured in the first 4 runs (testnet, one machine) |
 | --------------------------------------------- | --------------------------------------------------- |

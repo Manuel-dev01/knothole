@@ -173,6 +173,10 @@ sequenceDiagram
   W-->>UI: Sent ✓ 4.8 s (time includes the wait)
 ```
 
+![Left: Ben is offline and Ada's two new messages show Queued. Right: Ben is back and the same messages show delivery times of 4.8 s and 4.4 s.](images/queue-before-after.png)
+
+_The same two messages before and after Ben reconnects. The delivery times include the wait._
+
 - **"Sent" means a peer's device holds it**, not that it was read. A message appended
   at local length `seq` is sent once any connected peer reports
   `remoteContiguousLength ≥ seq` for our writer core. The worker checks every 100 ms

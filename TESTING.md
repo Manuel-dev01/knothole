@@ -212,8 +212,9 @@ Times are from the launch, or from the click.
 | Next launch → `Get-AppxPackage` shows 1.0.2.0           | 4 s; window at 9.1 s, running from the 1.0.2 install folder |
 | Download folder `pear-runtime/next`                     | emptied by 1.0.2 at startup                                 |
 
-What a person sees on Windows: the button closes the app and doesn't reopen it, and the
-new version starts the next time they open Knothole.
+What a person saw on Windows in 1.0.2: the button closed the app and didn't reopen it, and
+the new version started the next time they opened Knothole. From the version after 1.0.4
+the app reopens itself (next section).
 
 The update arrived within the 60 s boot grace, so it was fetched at once. An update that
 arrives later in a session waits a random delay of up to an hour (`pear-runtime-updater`
@@ -225,6 +226,32 @@ either link, and the app and a test client found 0 peers. Two fresh Hyperswarm n
 the same machine found each other in about 5 s. After `pear sidecar shutdown` and
 seeding again, the lookup found the seed and the update went through. If an update never
 arrives, check that the seed can be found, not just that it says "announced".
+
+## "Update ready, restart" reopens the app on Windows (2026-12-22, one machine)
+
+On MSIX the button now starts a hidden PowerShell (through `cmd /c start`) that waits
+for the app's processes to exit, then opens Knothole through `shell:AppsFolder`, which
+makes Windows register the deferred update.
+
+The code that matters runs in the version being updated _from_. To test it without
+publishing another version, the fixed code was built as 1.0.3 for this run only and
+installed over 1.0.4 (`Add-AppxPackage -ForceUpdateFromAnyVersion`). It then updated to
+the published 1.0.4. A person clicked the button; times are from the Windows deployment
+start that the click triggers.
+
+| Step                                                 | Result          |
+| ---------------------------------------------------- | --------------- |
+| Open the test build → window / 1.0.4 downloaded      | 4 s / by 15.4 s |
+| Click → old version's processes all gone             | 11.3 s          |
+| Click → `Get-AppxPackage` shows 1.0.4.0              | 14.7 s          |
+| Click → app reopened by itself, running from 1.0.4.0 | 18.0 s          |
+| Crash events                                         | none            |
+
+**What failed first:** the first version of this spawned `powershell.exe` with Node's
+`detached: true`. That process has no console, and PowerShell never started, so the app
+closed without reopening (the run from the published 1.0.3 build). A non-detached child
+starts but is killed when the app exits. `cmd /c start` gives PowerShell its own
+console (minimised, then hidden by `-WindowStyle Hidden`).
 
 ## Not tested yet
 

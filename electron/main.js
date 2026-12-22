@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, clipboard } = require('electron')
+const { spawn } = require('child_process')
 const os = require('os')
 const path = require('path')
 const PearRuntime = require('pear-runtime')
@@ -248,9 +249,50 @@ ipcMain.handle('app:afterUpdate', () => {
     })
   } else if (!isWindows) {
     app.relaunch()
+  } else if (process.windowsStore) {
+    reopenMsixAfterExit()
   }
   app.quit()
 })
+
+// Windows defers an MSIX update while the app runs and applies it when the app is next
+// opened through the shell. app.relaunch() starts this exe directly, before we've exited,
+// so it would bring back the old version. Instead a hidden PowerShell waits for this
+// process and the package's other processes (renderer, GPU, workers) to exit, then
+// opens the app through shell:AppsFolder.
+function reopenMsixAfterExit() {
+  // process.execPath is ...\WindowsApps\<Name>_<Version>_<Arch>_<ResourceId>_<PublisherId>\app\Knothole.exe
+  const packageDir = path.dirname(path.dirname(process.execPath))
+  const match = /^([^_]+)_[^_]+_[^_]+_[^_]*_([a-z0-9]{13})$/i.exec(path.basename(packageDir))
+  if (!match) return console.error('reopen after update: no package name in', packageDir)
+  const aumid = `${match[1]}_${match[2]}!App` // App = <Application Id> in build/AppxManifest.xml
+  const quote = (s) => "'" + s.replace(/'/g, "''") + "'"
+  const script = [
+    "$ErrorActionPreference = 'SilentlyContinue'",
+    `Wait-Process -Id ${process.pid} -Timeout 60`,
+    `$dir = ${quote(packageDir)}`,
+    '$deadline = (Get-Date).AddSeconds(30)',
+    'while ((Get-Date) -lt $deadline -and (Get-Process | Where-Object { $_.Id -ne $PID -and $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) })) { Start-Sleep -Milliseconds 200 }',
+    `Start-Process explorer.exe -ArgumentList ${quote('shell:AppsFolder\\' + aumid)}`
+  ].join('\n')
+  const system32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32')
+  const powershell = path.join(system32, 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+  const encoded = Buffer.from(script, 'utf16le').toString('base64') // only A-Z a-z 0-9 + / =
+  // A detached child has no console, and powershell.exe never starts without one; a
+  // non-detached child is killed when we exit. `start` gives PowerShell its own
+  // (minimised, then hidden) console in a process that outlives us.
+  const command = `start "" /min "${powershell}" -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand ${encoded}`
+  try {
+    spawn(path.join(system32, 'cmd.exe'), ['/d', '/s', '/c', command], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+      windowsVerbatimArguments: true
+    }).unref()
+  } catch (err) {
+    console.error('reopen after update:', err)
+  }
+}
 
 function handleDeepLink(url) {
   console.log('deep link:', url)

@@ -42,6 +42,14 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   `ELECTRON_LOG_FILE=<path>` (no CLI flag, so paparam is unaffected). Stdout chunks
   can batch several lines into one console entry, so match `[knothole]` anywhere in a
   line.
+- **Update restart on Windows (MSIX):** Windows defers an MSIX update while the app runs
+  and registers it when the app is next opened through the shell, so `app.relaunch()`
+  (which starts the old exe directly) can't be used. `reopenMsixAfterExit()` in
+  `electron/main.js` runs `cmd /c start "" /min powershell -WindowStyle Hidden
+-EncodedCommand …`; the script waits for our pid and the package's other processes,
+  then opens `shell:AppsFolder\<PFN>!App`. Don't spawn `powershell.exe` with
+  `detached: true` directly: without a console it never starts. A non-detached child is
+  killed when the app exits.
 - **Presence** (`workers/presence.js`): a protomux channel `knothole/presence` on every
   swarm connection carrying JSON `state` (online/away), `ping` and `pong`. "Online" means
   _connected to this device_, nothing more. Pings go every 10 s; a ping still unanswered

@@ -10,7 +10,7 @@
   <Properties>
     <DisplayName>Knothole</DisplayName>
     <PublisherDisplayName>Knothole</PublisherDisplayName>
-    <Description>Description of my app</Description>
+    <Description>Peer-to-peer chat with no server. Join rooms by invite, see who is online, and send messages that wait until the other person is back.</Description>
     <Logo>assets\StoreLogo.png</Logo>
     <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
   </Properties>
@@ -27,7 +27,7 @@
   </Capabilities>
   <Applications>
     <Application Id="App" Executable="app\Knothole.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Knothole" Description="Description of my app" Square150x150Logo="assets\Square150x150Logo.png" Square44x44Logo="assets\Square44x44Logo.png" BackgroundColor="transparent" />
+      <uap:VisualElements DisplayName="Knothole" Description="Peer-to-peer chat with no server. Join rooms by invite, see who is online, and send messages that wait until the other person is back." Square150x150Logo="assets\Square150x150Logo.png" Square44x44Logo="assets\Square44x44Logo.png" BackgroundColor="transparent" />
     </Application>
   </Applications>
 </Package>

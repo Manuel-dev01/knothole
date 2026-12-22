@@ -136,12 +136,14 @@ What each check also confirmed:
 builds can't be driven over the DevTools protocol, so this checks boot, create, pair
 and quit through the `--create` / `--invite` startup flags and the console log.
 
-| Check                                               | Run p5-pkg1      | Run p5-pkg2       |
-| --------------------------------------------------- | ---------------- | ----------------- |
-| user1 creates a room: invite printed after          | 10.3 s           | 9.0 s             |
-| user2 pairs with that invite                        | 9.7 s, same room | 10.3 s, same room |
-| `MODULE_NOT_FOUND` / unknown flag / uncaught errors | none             | none              |
-| Window closed (WM_CLOSE) → process exited           | 2.9 s, 2.3 s     | 2.8 s, 2.0 s      |
+| Check                                               | Run p5-pkg1      | Run p5-pkg2       | Run p7-final      |
+| --------------------------------------------------- | ---------------- | ----------------- | ----------------- |
+| user1 creates a room: invite printed after          | 10.3 s           | 9.0 s             | 12.0 s            |
+| user2 pairs with that invite                        | 9.7 s, same room | 10.3 s, same room | 11.6 s, same room |
+| `MODULE_NOT_FOUND` / unknown flag / uncaught errors | none             | none              | none              |
+| Window closed (WM_CLOSE) → process exited           | 2.9 s, 2.3 s     | 2.8 s, 2.0 s      | 2.1 s, 1.9 s      |
+
+Run p7-final is the same check on the code at `3001a47` (docs and project-file cleanup, after 1.0.5), rerun because the disk filled up during the first attempt.
 
 `protomux` is in the packaged `node_modules`; `brittle` (dev only) and `test/` are not.
 

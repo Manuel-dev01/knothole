@@ -20,7 +20,7 @@ export interface Profile {
 export interface RoomInfo {
   /** z32 blind-pairing invite; reusable. */
   invite: string
-  /** Replicated room name, or null if none was set (rooms made before Phase 4). */
+  /** Replicated room name, or null if none was set (older rooms). */
   name: string | null
   /** Hex key of this device's writer core, to tell our own messages apart. */
   writerKey: string
@@ -33,7 +33,7 @@ export interface MessageInfo {
   at?: number
   sticker?: string
   color?: string
-  /** Sender's writer key (hex). Self-reported until Phase 5 adds member records. */
+  /** Sender's writer key (hex). Self-reported; member records are the authenticated source. */
   writer?: string
 }
 

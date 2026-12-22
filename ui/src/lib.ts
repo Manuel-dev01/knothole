@@ -93,7 +93,7 @@ export function whenLabel(at: number) {
 
 /**
  * Everyone else who has written in the room, newest first, from their latest message.
- * peopleOf() uses it for authors with no member record (e.g. rooms from before Phase 5).
+ * peopleOf() uses it for authors with no member record (e.g. messages written before member records existed).
  */
 function peopleFrom(
   messages: ChatMessage[],

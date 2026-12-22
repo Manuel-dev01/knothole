@@ -3,8 +3,16 @@
   "productName": "Knothole",
   "version": "1.0.5",
   "upgrade": "pear://tfnn9xn1nffzoft7qddhnkrk8qhgtgkb9z18w8m9x6u5xorbjiuo",
-  "description": "",
+  "description": "Peer-to-peer desktop chat with no server: rooms by invite, presence, and an offline message queue.",
   "license": "Apache-2.0",
+  "homepage": "https://github.com/Manuel-dev01/knothole#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Manuel-dev01/knothole.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Manuel-dev01/knothole/issues"
+  },
   "author": "",
   "type": "commonjs",
   "main": "electron/main.js",

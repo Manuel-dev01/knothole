@@ -178,10 +178,10 @@ module.exports = {
       name: 'pear-electron-forge-maker-flatpak',
       platforms: ['linux'],
       config: {
-        appId: 'com.pears.HelloPear',
+        appId: 'io.github.manuel_dev01.Knothole',
         icon: `${packagerConfig.icon}.png`,
-        comment: 'Integrating Pear into a hello world electron desktop app',
-        categories: ['Development']
+        comment: 'Peer-to-peer chat with no server',
+        categories: ['Network', 'Chat']
       }
     },
     {
@@ -190,13 +190,13 @@ module.exports = {
       config: {
         icon: `${packagerConfig.icon}.png`,
         snapcraft: {
-          summary: 'Integrating Pear into a hello world electron desktop app',
+          summary: 'Peer-to-peer chat with no server',
           description:
-            'End-to-end boilerplate for embedding pear-runtime into Electron apps and deploying peer-to-peer application updates.',
-          contact: 'hello@holepunchto.to',
+            'Join a room by invite, see who is online, and send messages that wait until the other person is back. Built on Pear (Hyperswarm, Autobase).',
+          contact: 'https://github.com/Manuel-dev01/knothole/issues',
           license: 'Apache-2.0',
-          issues: 'https://github.com/holepunchto/hello-pear-electron/issues',
-          website: 'https://github.com/holepunchto/hello-pear-electron',
+          issues: 'https://github.com/Manuel-dev01/knothole/issues',
+          website: 'https://github.com/Manuel-dev01/knothole',
           app: {
             extensions: ['gnome'],
             plugs: [
